@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 /// Global theme state. The ValueListenableBuilder in MyApp rebuilds the
@@ -8,7 +10,10 @@ import 'package:http/http.dart' as http;
 final ValueNotifier<ThemeMode> themeNotifier =
 ValueNotifier<ThemeMode>(ThemeMode.dark);
 
-void main() {
+// CHANGED: main is async so saved data can be loaded before the app starts.
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await AppStorage.init();
   runApp(const MyApp());
 }
 
@@ -32,7 +37,10 @@ class MyApp extends StatelessWidget {
           darkTheme: _buildDarkTheme(),
           themeAnimationDuration: const Duration(milliseconds: 350),
           themeAnimationCurve: Curves.easeInOut,
-          home: const LoginScreen(),
+          // CHANGED: skip the login screen when a user is already saved.
+          home: AppStorage.currentEmail != null
+              ? const MainNavigationScreen()
+              : const LoginScreen(),
         );
       },
     );
@@ -466,7 +474,18 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    // DEMO ONLY: replace this validation with your real backend login.
+    // NEW: check the saved account (email + password hash).
+    final error = await AppStorage.login(
+      emailController.text,
+      passwordController.text,
+    );
+    if (error != null) {
+      _showMessage(error);
+      return;
+    }
+
+    if (!mounted) return;
+
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -662,7 +681,8 @@ class _SignupScreenState extends State<SignupScreen> {
     super.dispose();
   }
 
-  void signup() {
+  // CHANGED: now async and saves the account on the device.
+  Future<void> signup() async {
     if (nameController.text.trim().isEmpty ||
         emailController.text.trim().isEmpty ||
         passwordController.text.isEmpty ||
@@ -682,8 +702,23 @@ class _SignupScreenState extends State<SignupScreen> {
       return;
     }
 
-    // DEMO ONLY: connect this action to your account-registration backend.
-    _showMessage('Account details are valid. Connect your registration API.');
+    // NEW: save the account (replaces the old DEMO ONLY message).
+    final error = await AppStorage.register(
+      nameController.text,
+      emailController.text,
+      passwordController.text,
+    );
+    if (error != null) {
+      _showMessage(error);
+      return;
+    }
+
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.pop(context); // back to login
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Account created! Please log in.')),
+    );
   }
 
   void _showMessage(String message) {
@@ -1023,7 +1058,23 @@ class HomeScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Quiz Arena'),
-        actions: const [ThemeToggleButton()],
+        // CHANGED: theme toggle + NEW logout button.
+        actions: [
+          const ThemeToggleButton(),
+          IconButton(
+            tooltip: 'Log out',
+            icon: const Icon(Icons.logout),
+            onPressed: () async {
+              await AppStorage.logout();
+              if (!context.mounted) return;
+              Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    (route) => false,
+              );
+            },
+          ),
+        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -1035,36 +1086,41 @@ class HomeScreen extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'QUIZ ARENA',
-                        style: TextStyle(
-                          color: scheme.primary,
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 2,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'QUIZ ARENA',
+                          style: TextStyle(
+                            color: scheme.primary,
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 2,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Welcome Back!',
-                        style: TextStyle(
-                          color: scheme.onSurface,
-                          fontSize: 25,
-                          fontWeight: FontWeight.bold,
+                        const SizedBox(height: 8),
+                        // CHANGED: shows the saved user's name.
+                        Text(
+                          'Welcome back, ${LeaderboardStore.currentPlayer}!',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: scheme.onSurface,
+                            fontSize: 25,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        'Ready to test your knowledge?',
-                        style: TextStyle(
-                          color: scheme.onSurfaceVariant,
-                          fontSize: 13,
+                        const SizedBox(height: 5),
+                        Text(
+                          'Ready to test your knowledge?',
+                          style: TextStyle(
+                            color: scheme.onSurfaceVariant,
+                            fontSize: 13,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   CircleAvatar(
                     radius: 27,
@@ -1392,49 +1448,56 @@ class LeaderboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    return ValueListenableBuilder<List<LeaderboardEntry>>(
+        valueListenable: LeaderboardStore.entries,
+        builder: (context, entries, _) {
+          // Players exist -> animated leaderboard
+          if (entries.isNotEmpty) return const LeaderboardScreen2();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Leaderboard'),
-        actions: const [ThemeToggleButton()],
-      ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0.3, end: 1),
-              duration: const Duration(milliseconds: 700),
-              curve: Curves.elasticOut,
-              builder: (context, value, child) {
-                return Transform.scale(scale: value, child: child);
-              },
-              child: const Icon(
-                Icons.emoji_events,
-                size: 85,
-                color: Colors.amber,
+          // Nobody has played yet -> your existing screen
+          final scheme = Theme.of(context).colorScheme;
+          return Scaffold(
+            appBar: AppBar(
+              title: const Text('Leaderboard'),
+              actions: const [ThemeToggleButton()],
+            ),
+            body: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0.3, end: 1),
+                    duration: const Duration(milliseconds: 700),
+                    curve: Curves.elasticOut,
+                    builder: (context, value, child) {
+                      return Transform.scale(scale: value, child: child);
+                    },
+                    child: const Icon(
+                      Icons.emoji_events,
+                      size: 85,
+                      color: Colors.amber,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'Leaderboard',
+                    style: TextStyle(
+                      color: scheme.onSurface,
+                      fontSize: 25,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Top players and their scores will appear here.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 20),
-            Text(
-              'Leaderboard',
-              style: TextStyle(
-                color: scheme.onSurface,
-                fontSize: 25,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Top players and their scores will appear here.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: scheme.onSurfaceVariant),
-            ),
-          ],
-        ),
-      ),
-    );
+          );
+        });
   }
 }
 
@@ -1447,49 +1510,55 @@ class ResultsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    return ValueListenableBuilder<List<GameResult>>(
+        valueListenable: ResultsStore.results,
+        builder: (context, results, _) {
+          if (results.isNotEmpty) return const Resultsscreen2();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Results'),
-        actions: const [ThemeToggleButton()],
-      ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0.3, end: 1),
-              duration: const Duration(milliseconds: 700),
-              curve: Curves.elasticOut,
-              builder: (context, value, child) {
-                return Transform.scale(scale: value, child: child);
-              },
-              child: Icon(
-                Icons.analytics_outlined,
-                size: 85,
-                color: scheme.primary,
+          // Users without results -> your existing screen
+          final scheme = Theme.of(context).colorScheme;
+          return Scaffold(
+            appBar: AppBar(
+              title: const Text('Results'),
+              actions: const [ThemeToggleButton()],
+            ),
+            body: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0.3, end: 1),
+                    duration: const Duration(milliseconds: 700),
+                    curve: Curves.elasticOut,
+                    builder: (context, value, child) {
+                      return Transform.scale(scale: value, child: child);
+                    },
+                    child: Icon(
+                      Icons.analytics_outlined,
+                      size: 85,
+                      color: scheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    'Your Results',
+                    style: TextStyle(
+                      color: scheme.onSurface,
+                      fontSize: 25,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Your previous games and scores will appear here.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 20),
-            Text(
-              'Your Results',
-              style: TextStyle(
-                color: scheme.onSurface,
-                fontSize: 25,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Your previous games and scores will appear here.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: scheme.onSurfaceVariant),
-            ),
-          ],
-        ),
-      ),
-    );
+          );
+        });
   }
 }
 
@@ -1591,8 +1660,15 @@ class _GameSetupScreenState extends State<GameSetupScreen> {
       if (!mounted) return;
 
       setState(() {
+        categories = [
+          'General Knowledge',
+          'Science',
+          'Sports',
+          'History',
+        ];
+        selectedCategory = categories.first;
         isLoading = false;
-        errorMessage = 'Unable to load categories. Check your API URL.';
+        errorMessage = null;
       });
     }
   }
@@ -2036,7 +2112,12 @@ class GameModeScreen extends StatelessWidget {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => QuestionScreen(questions: demoQuestions),
+        builder: (_) => QuestionScreen(
+          questions: demoQuestions,
+          modeName: modeName,
+          category: category ?? 'General',
+          difficulty: difficulty ?? 'Medium',
+        ),
       ),
     );
   }
@@ -2213,10 +2294,15 @@ class QuizQuestion {
 
 class QuestionScreen extends StatefulWidget {
   final List<QuizQuestion> questions;
-
+  final String modeName;
+  final String category;
+  final String difficulty;
   const QuestionScreen({
     super.key,
     required this.questions,
+    this.modeName = 'Solo',
+    this.category = 'General',
+    this.difficulty = 'Medium',
   });
 
   @override
@@ -2381,6 +2467,23 @@ class _QuestionScreenState extends State<QuestionScreen> {
 
       _startTimer();
     } else {
+      // Saved automatically to the device by AppStorage listeners.
+      ResultsStore.add(
+        GameResult(
+          mode: widget.modeName,
+          category: widget.category,
+          difficulty: widget.difficulty,
+          score: score,
+          correct: score ~/ 10, // 10 points per correct answer
+          total: widget.questions.length,
+          date: DateTime.now(),
+        ),
+      );
+
+      LeaderboardStore.addScore(LeaderboardStore.currentPlayer, score);
+
+      
+
       setState(() {
         isCompleted = true;
       });
@@ -2908,6 +3011,766 @@ class _QuestionScreenState extends State<QuestionScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+// ============================================================
+// RESULTS MODEL + STORE
+// ============================================================
+
+class GameResult {
+  final String mode;
+  final String category;
+  final String difficulty;
+  final int score;
+  final int correct;
+  final int total;
+  final DateTime date;
+
+  const GameResult({
+    required this.mode,
+    required this.category,
+    required this.difficulty,
+    required this.score,
+    required this.correct,
+    required this.total,
+    required this.date,
+  });
+
+  double get accuracy => total == 0 ? 0 : correct / total;
+
+  // NEW: JSON conversion so results can be saved on the device.
+  Map<String, dynamic> toJson() => {
+    'mode': mode,
+    'category': category,
+    'difficulty': difficulty,
+    'score': score,
+    'correct': correct,
+    'total': total,
+    'date': date.toIso8601String(),
+  };
+
+  factory GameResult.fromJson(Map<String, dynamic> j) => GameResult(
+    mode: j['mode'],
+    category: j['category'],
+    difficulty: j['difficulty'],
+    score: j['score'],
+    correct: j['correct'],
+    total: j['total'],
+    date: DateTime.parse(j['date']),
+  );
+}
+
+class ResultsStore {
+  static final ValueNotifier<List<GameResult>> results =
+  ValueNotifier<List<GameResult>>([]);
+
+  static void add(GameResult r) => results.value = [r, ...results.value];
+}
+
+class Resultsscreen2 extends StatefulWidget {
+  const Resultsscreen2({super.key});
+
+  @override
+  State<Resultsscreen2> createState() => _Resultsscreen2State();
+}
+
+class _Resultsscreen2State extends State<Resultsscreen2>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
+    )..forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Animation<double> _interval(double begin, double end) => CurvedAnimation(
+    parent: _controller,
+    curve: Interval(begin, end, curve: Curves.easeOutCubic),
+  );
+
+  Color _difficultyColor(String d) {
+    switch (d) {
+      case 'Easy':
+        return Colors.green;
+      case 'Hard':
+        return Colors.red;
+      default:
+        return Colors.orange;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final results = ResultsStore.results.value;
+
+    final totalScore = results.fold<int>(0, (s, r) => s + r.score);
+    final bestScore =
+    results.map((r) => r.score).reduce((a, b) => a > b ? a : b);
+    final avgAccuracy =
+        results.fold<double>(0, (s, r) => s + r.accuracy) / results.length;
+
+    final headerAnim = _interval(0.0, 0.4);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Results'),
+        actions: const [ThemeToggleButton()],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            // ===== SUMMARY CARD =====
+            AnimatedBuilder(
+              animation: headerAnim,
+              builder: (context, child) => Opacity(
+                opacity: headerAnim.value,
+                child: Transform.translate(
+                  offset: Offset(0, 30 * (1 - headerAnim.value)),
+                  child: child,
+                ),
+              ),
+              child: Container(
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF7028E4), Color(0xFF3F1D8B)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    const Icon(Icons.emoji_events_rounded,
+                        color: Colors.amber, size: 48),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'TOTAL SCORE',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        letterSpacing: 1.5,
+                        fontSize: 12,
+                      ),
+                    ),
+                    AnimatedBuilder(
+                      animation: _controller,
+                      builder: (context, _) {
+                        final v = Curves.easeOut
+                            .transform((_controller.value / 0.6).clamp(0, 1));
+                        return Text(
+                          '${(totalScore * v).round()}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 48,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        _statBox('Games', '${results.length}'),
+                        _statBox('Best', '$bestScore'),
+                        _statBox('Accuracy',
+                            '${(avgAccuracy * 100).round()}%'),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 28),
+            Text(
+              'GAME HISTORY',
+              style: TextStyle(
+                color: scheme.primary,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.3,
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // ===== HISTORY LIST (staggered) =====
+            ...List.generate(results.length, (i) {
+              final r = results[i];
+              final start = (0.25 + i * 0.08).clamp(0.0, 0.65);
+              final end = (start + 0.35).clamp(0.0, 1.0);
+              final anim = _interval(start, end);
+              final color = _difficultyColor(r.difficulty);
+
+              return AnimatedBuilder(
+                animation: anim,
+                builder: (context, child) => Opacity(
+                  opacity: anim.value,
+                  child: Transform.translate(
+                    offset: Offset(40 * (1 - anim.value), 0),
+                    child: child,
+                  ),
+                ),
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: scheme.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: scheme.outlineVariant),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 24,
+                            backgroundColor: color.withValues(alpha: 0.15),
+                            child: Text(
+                              '${(r.accuracy * 100).round()}%',
+                              style: TextStyle(
+                                color: color,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${r.category} • ${r.mode}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: scheme.onSurface,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${r.difficulty} • ${r.correct}/${r.total} correct • '
+                                      '${r.date.day}/${r.date.month}/${r.date.year}',
+                                  style: TextStyle(
+                                    color: scheme.onSurfaceVariant,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: scheme.primary.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              '${r.score} pts',
+                              style: TextStyle(
+                                color: scheme.primary,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(
+                          value: r.accuracy * anim.value,
+                          minHeight: 7,
+                          backgroundColor: scheme.surfaceContainerHighest,
+                          valueColor: AlwaysStoppedAnimation<Color>(color),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _statBox(String label, String value) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// LEADERBOARD MODEL + STORE
+// ============================================================
+
+class LeaderboardEntry {
+  final String name;
+  final int score;
+  final int games;
+
+  const LeaderboardEntry({
+    required this.name,
+    required this.score,
+    this.games = 1,
+  });
+
+  // NEW: JSON conversion so the leaderboard can be saved on the device.
+  Map<String, dynamic> toJson() =>
+      {'name': name, 'score': score, 'games': games};
+
+  factory LeaderboardEntry.fromJson(Map<String, dynamic> j) => LeaderboardEntry(
+    name: j['name'],
+    score: j['score'],
+    games: j['games'] ?? 1,
+  );
+}
+
+class LeaderboardStore {
+  /// Default name when nobody is logged in.
+  static const String defaultPlayer = 'Huss';
+
+  /// Name used for the logged-in player.
+  static String currentPlayer = defaultPlayer;
+
+  static final ValueNotifier<List<LeaderboardEntry>> entries =
+  ValueNotifier<List<LeaderboardEntry>>([]);
+
+  /// Adds points to a player's total (creates the player if new).
+  static void addScore(String name, int score) {
+    final list = [...entries.value];
+    final i = list.indexWhere((e) => e.name == name);
+
+    if (i == -1) {
+      list.add(LeaderboardEntry(name: name, score: score));
+    } else {
+      final old = list[i];
+      list[i] = LeaderboardEntry(
+        name: name,
+        score: old.score + score,
+        games: old.games + 1,
+      );
+    }
+
+    list.sort((a, b) => b.score.compareTo(a.score));
+    entries.value = list;
+  }
+}
+
+class LeaderboardScreen2 extends StatefulWidget {
+  const LeaderboardScreen2({super.key});
+
+  @override
+  State<LeaderboardScreen2> createState() => _LeaderboardScreen2State();
+}
+
+class _LeaderboardScreen2State extends State<LeaderboardScreen2>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1800),
+    )..forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Animation<double> _interval(double begin, double end) => CurvedAnimation(
+    parent: _controller,
+    curve: Interval(begin, end, curve: Curves.easeOutCubic),
+  );
+
+  Color _medalColor(int rank) {
+    switch (rank) {
+      case 0:
+        return Colors.amber;
+      case 1:
+        return const Color(0xFFB0B7C3);
+      default:
+        return const Color(0xFFCD7F32);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    final entries = [...LeaderboardStore.entries.value]
+      ..sort((a, b) => b.score.compareTo(a.score));
+
+    final rest = entries.length > 3 ? entries.sublist(3) : <LeaderboardEntry>[];
+
+    // Podium order: 2nd, 1st, 3rd
+    const podiumOrder = [1, 0, 2];
+    const podiumHeights = {0: 130.0, 1: 100.0, 2: 80.0};
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Leaderboard'),
+        actions: const [ThemeToggleButton()],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            // ===== PODIUM =====
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 24, 12, 0),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF7028E4), Color(0xFF3F1D8B)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: podiumOrder.map((rank) {
+                  if (rank >= entries.length) {
+                    return const Expanded(child: SizedBox.shrink());
+                  }
+
+                  final e = entries[rank];
+                  final anim = _interval(0.0 + rank * 0.12, 0.5 + rank * 0.12);
+                  final color = _medalColor(rank);
+                  final isMe = e.name == LeaderboardStore.currentPlayer;
+
+                  return Expanded(
+                    child: AnimatedBuilder(
+                      animation: anim,
+                      builder: (context, _) {
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (rank == 0)
+                              Transform.scale(
+                                scale: anim.value,
+                                child: const Icon(
+                                  Icons.workspace_premium,
+                                  color: Colors.amber,
+                                  size: 30,
+                                ),
+                              ),
+                            Opacity(
+                              opacity: anim.value,
+                              child: CircleAvatar(
+                                radius: rank == 0 ? 32 : 26,
+                                backgroundColor: color,
+                                child: Text(
+                                  e.name.isEmpty
+                                      ? '?'
+                                      : e.name[0].toUpperCase(),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 20,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              isMe ? '${e.name} (me)' : e.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            ),
+                            Text(
+                              '${(e.score * anim.value).round()} pts',
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Container(
+                              height: podiumHeights[rank]! * anim.value,
+                              width: double.infinity,
+                              margin: const EdgeInsets.symmetric(horizontal: 6),
+                              decoration: BoxDecoration(
+                                color: color.withValues(alpha: 0.85),
+                                borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(12),
+                                ),
+                              ),
+                              alignment: Alignment.topCenter,
+                              padding: const EdgeInsets.only(top: 10),
+                              child: Text(
+                                '${rank + 1}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+
+            if (rest.isNotEmpty) ...[
+              const SizedBox(height: 28),
+              Text(
+                'OTHER PLAYERS',
+                style: TextStyle(
+                  color: scheme.primary,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.3,
+                  fontSize: 13,
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
+
+            // ===== RANKS 4+ (staggered) =====
+            ...List.generate(rest.length, (i) {
+              final e = rest[i];
+              final rank = i + 4;
+              final start = (0.4 + i * 0.07).clamp(0.0, 0.65);
+              final end = (start + 0.35).clamp(0.0, 1.0);
+              final anim = _interval(start, end);
+              final isMe = e.name == LeaderboardStore.currentPlayer;
+
+              return AnimatedBuilder(
+                animation: anim,
+                builder: (context, child) => Opacity(
+                  opacity: anim.value,
+                  child: Transform.translate(
+                    offset: Offset(40 * (1 - anim.value), 0),
+                    child: child,
+                  ),
+                ),
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: isMe
+                        ? scheme.primary.withValues(alpha: 0.12)
+                        : scheme.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: isMe ? scheme.primary : scheme.outlineVariant,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 32,
+                        child: Text(
+                          '$rank',
+                          style: TextStyle(
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+                      CircleAvatar(
+                        radius: 20,
+                        backgroundColor: scheme.primary.withValues(alpha: 0.15),
+                        child: Text(
+                          e.name.isEmpty ? '?' : e.name[0].toUpperCase(),
+                          style: TextStyle(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isMe ? '${e.name} (me)' : e.name,
+                              style: TextStyle(
+                                color: scheme.onSurface,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              '${e.games} ${e.games == 1 ? 'game' : 'games'}',
+                              style: TextStyle(
+                                color: scheme.onSurfaceVariant,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        '${e.score} pts',
+                        style: TextStyle(
+                          color: scheme.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// NEW: LOCAL STORAGE (accounts, results, leaderboard)
+// ============================================================
+
+class AppStorage {
+  static late SharedPreferences _prefs;
+  static String? currentEmail;
+
+  /// Call once before runApp.
+  static Future<void> init() async {
+    _prefs = await SharedPreferences.getInstance();
+
+    // Global leaderboard (shared by all accounts on this device)
+    final lb = _prefs.getString('leaderboard');
+    if (lb != null) {
+      LeaderboardStore.entries.value = (jsonDecode(lb) as List)
+          .map((e) => LeaderboardEntry.fromJson(e))
+          .toList();
+    }
+
+    // Restore the logged-in user, if any
+    currentEmail = _prefs.getString('current_email');
+    if (currentEmail != null) _loadSession(currentEmail!);
+
+    // Auto-save whenever the data changes (no other code needs edits)
+    ResultsStore.results.addListener(_saveResults);
+    LeaderboardStore.entries.addListener(_saveLeaderboard);
+  }
+
+  // ---------- accounts ----------
+
+  static String _hash(String email, String password) =>
+      sha256.convert(utf8.encode('$email:$password')).toString();
+
+  static Map<String, dynamic> _users() {
+    final raw = _prefs.getString('users');
+    return raw == null ? {} : Map<String, dynamic>.from(jsonDecode(raw));
+  }
+
+  /// Returns an error message, or null on success.
+  static Future<String?> register(
+      String name, String email, String password) async {
+    email = email.trim().toLowerCase();
+    final users = _users();
+
+    if (users.containsKey(email)) {
+      return 'An account with this email already exists';
+    }
+
+    users[email] = {'name': name.trim(), 'hash': _hash(email, password)};
+    await _prefs.setString('users', jsonEncode(users));
+    return null;
+  }
+
+  /// Returns an error message, or null on success.
+  static Future<String?> login(String email, String password) async {
+    email = email.trim().toLowerCase();
+    final user = _users()[email];
+
+    if (user == null || user['hash'] != _hash(email, password)) {
+      return 'Wrong email or password';
+    }
+
+    currentEmail = email;
+    await _prefs.setString('current_email', email);
+    _loadSession(email);
+    return null;
+  }
+
+  static Future<void> logout() async {
+    currentEmail = null;
+    await _prefs.remove('current_email');
+    ResultsStore.results.value = [];
+    LeaderboardStore.currentPlayer = LeaderboardStore.defaultPlayer;
+  }
+
+  // ---------- per-user data ----------
+
+  static void _loadSession(String email) {
+    final user = _users()[email];
+    LeaderboardStore.currentPlayer =
+        user?['name'] ?? LeaderboardStore.defaultPlayer;
+
+    final raw = _prefs.getString('results_$email');
+    ResultsStore.results.value = raw == null
+        ? []
+        : (jsonDecode(raw) as List).map((e) => GameResult.fromJson(e)).toList();
+  }
+
+  static void _saveResults() {
+    if (currentEmail == null) return;
+    _prefs.setString(
+      'results_$currentEmail',
+      jsonEncode(ResultsStore.results.value.map((r) => r.toJson()).toList()),
+    );
+  }
+
+  static void _saveLeaderboard() {
+    _prefs.setString(
+      'leaderboard',
+      jsonEncode(LeaderboardStore.entries.value.map((e) => e.toJson()).toList()),
     );
   }
 }
