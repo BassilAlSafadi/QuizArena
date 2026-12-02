@@ -1,4 +1,7 @@
+import 'dart:convert';
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 /// Global theme state. The ValueListenableBuilder in MyApp rebuilds the
 /// MaterialApp whenever the user switches between light and dark mode.
@@ -27,6 +30,8 @@ class MyApp extends StatelessWidget {
           themeMode: currentMode,
           theme: _buildLightTheme(),
           darkTheme: _buildDarkTheme(),
+          themeAnimationDuration: const Duration(milliseconds: 350),
+          themeAnimationCurve: Curves.easeInOut,
           home: const LoginScreen(),
         );
       },
@@ -145,14 +150,21 @@ class ThemeToggleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeNotifier,
+      builder: (context, currentMode, child) {
+        final isDark = currentMode == ThemeMode.dark;
 
-    return IconButton(
-      tooltip: isDark ? 'Switch to light mode' : 'Switch to dark mode',
-      icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
-      onPressed: () {
-        themeNotifier.value =
-        isDark ? ThemeMode.light : ThemeMode.dark;
+        return IconButton(
+          tooltip: isDark ? 'Bright Mode' : 'Dark Mode',
+          icon: Icon(
+            isDark ? Icons.light_mode : Icons.dark_mode,
+            color: isDark ? Colors.amber : Colors.deepPurple,
+          ),
+          onPressed: () {
+            themeNotifier.value = isDark ? ThemeMode.light : ThemeMode.dark;
+          },
+        );
       },
     );
   }
@@ -232,49 +244,56 @@ class AuthBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scheme = Theme.of(context).colorScheme;
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeNotifier,
+      builder: (context, currentMode, _) {
+        final isDark = currentMode == ThemeMode.dark;
+        final scheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: Opacity(
-              opacity: isDark ? 0.13 : 0.07,
-              child: Image.asset(
-                'Assets/quiz_arena_logo.jpg',
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) {
-                  return const SizedBox.shrink();
-                },
-              ),
-            ),
-          ),
-          Positioned.fill(
-            child: ColoredBox(
-              color: isDark
-                  ? Colors.black.withValues(alpha: 0.42)
-                  : const Color(0xFFF3F1F8).withValues(alpha: 0.72),
-            ),
-          ),
-          SafeArea(
-            child: Stack(
-              children: [
-                Positioned(
-                  top: 4,
-                  right: 12,
-                  child: Material(
-                    color: scheme.surface.withValues(alpha: 0.85),
-                    shape: const CircleBorder(),
-                    child: const ThemeToggleButton(),
+        return Scaffold(
+          backgroundColor:
+          isDark ? const Color(0xFF101322) : const Color(0xFFF3F1F8),
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: Opacity(
+                  opacity: isDark ? 0.13 : 0.07,
+                  child: Image.asset(
+                    'Assets/quiz_arena_logo.jpg',
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) {
+                      return const SizedBox.shrink();
+                    },
                   ),
                 ),
-                child,
-              ],
-            ),
+              ),
+              Positioned.fill(
+                child: ColoredBox(
+                  color: isDark
+                      ? Colors.black.withValues(alpha: 0.42)
+                      : const Color(0xFFF3F1F8).withValues(alpha: 0.72),
+                ),
+              ),
+              SafeArea(
+                child: Stack(
+                  children: [
+                    child,
+                    Positioned(
+                      top: 4,
+                      right: 12,
+                      child: Material(
+                        color: scheme.surface.withValues(alpha: 0.85),
+                        shape: const CircleBorder(),
+                        child: const ThemeToggleButton(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -456,9 +475,17 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (!mounted) return;
 
+    // FIX: go to MainNavigationScreen (which contains the bottom
+    // navigation bar) instead of HomeScreen directly.
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (_) => const HomeScreen()),
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 450),
+        pageBuilder: (_, __, ___) => const MainNavigationScreen(),
+        transitionsBuilder: (_, animation, __, child) {
+          return FadeTransition(opacity: animation, child: child);
+        },
+      ),
     );
   }
 
@@ -796,6 +823,135 @@ class _SignupScreenState extends State<SignupScreen> {
 }
 
 // ============================================================
+// MAIN NAVIGATION (BOTTOM NAV BAR + ANIMATED TAB SWITCHING)
+// ============================================================
+
+class MainNavigationScreen extends StatefulWidget {
+  const MainNavigationScreen({super.key});
+
+  @override
+  State<MainNavigationScreen> createState() => _MainNavigationScreenState();
+}
+
+class _MainNavigationScreenState extends State<MainNavigationScreen> {
+  int selectedIndex = 0;
+  int previousIndex = 0;
+
+  final List<Widget> screens = const [
+    HomeScreen(),
+    GameTabScreen(),
+    LeaderboardScreen(),
+    ResultsScreen(),
+  ];
+
+  void _onTabSelected(int index) {
+    if (index == selectedIndex) return;
+
+    setState(() {
+      previousIndex = selectedIndex;
+      selectedIndex = index;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    // +1 = new tab is to the right, -1 = new tab is to the left.
+    final direction = selectedIndex >= previousIndex ? 1.0 : -1.0;
+
+    return Scaffold(
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 350),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) {
+          final isIncoming = child.key == ValueKey<int>(selectedIndex);
+
+          final slide = Tween<Offset>(
+            begin: Offset(isIncoming ? 0.12 * direction : -0.12 * direction, 0),
+            end: Offset.zero,
+          ).animate(animation);
+
+          final scale = Tween<double>(begin: 0.97, end: 1.0).animate(animation);
+
+          return FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: slide,
+              child: ScaleTransition(scale: scale, child: child),
+            ),
+          );
+        },
+        layoutBuilder: (currentChild, previousChildren) {
+          return Stack(
+            children: [
+              ...previousChildren,
+              if (currentChild != null) currentChild,
+            ],
+          );
+        },
+        child: KeyedSubtree(
+          key: ValueKey<int>(selectedIndex),
+          child: screens[selectedIndex],
+        ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: selectedIndex,
+        onDestinationSelected: _onTabSelected,
+        backgroundColor: scheme.surface,
+        indicatorColor: scheme.primary.withValues(alpha: 0.15),
+        animationDuration: const Duration(milliseconds: 400),
+        destinations: [
+          _navDestination(
+            icon: Icons.home_outlined,
+            selectedIcon: Icons.home,
+            label: 'Home',
+          ),
+          _navDestination(
+            icon: Icons.sports_esports_outlined,
+            selectedIcon: Icons.sports_esports,
+            label: 'Game',
+          ),
+          _navDestination(
+            icon: Icons.emoji_events_outlined,
+            selectedIcon: Icons.emoji_events,
+            label: 'Leaderboard',
+          ),
+          _navDestination(
+            icon: Icons.bar_chart_outlined,
+            selectedIcon: Icons.bar_chart,
+            label: 'Results',
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Nav destination whose selected icon "pops" with a small bounce.
+  NavigationDestination _navDestination({
+    required IconData icon,
+    required IconData selectedIcon,
+    required String label,
+  }) {
+    return NavigationDestination(
+      icon: Icon(icon),
+      selectedIcon: TweenAnimationBuilder<double>(
+        key: ValueKey('nav_$label$selectedIndex'),
+        tween: Tween(begin: 0.6, end: 1.0),
+        duration: const Duration(milliseconds: 450),
+        curve: Curves.elasticOut,
+        builder: (context, value, child) {
+          return Transform.scale(scale: value, child: child);
+        },
+        child: Icon(selectedIcon),
+      ),
+      label: label,
+    );
+  }
+}
+
+// ============================================================
 // HOME SCREEN
 // ============================================================
 
@@ -806,7 +962,7 @@ class HomeScreen extends StatelessWidget {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => GameModeScreen(modeName: mode),
+        builder: (_) => GameSetupScreen(modeName: mode),
       ),
     );
   }
@@ -972,8 +1128,7 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 20),
                     ElevatedButton(
-                      onPressed: () =>
-                          _openGameMode(context, 'Daily Challenge'),
+                      onPressed: () => _openGameMode(context, 'Daily Challenge'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.white,
                         foregroundColor: const Color(0xFF5422A8),
@@ -1137,16 +1292,754 @@ class HomeScreen extends StatelessWidget {
 }
 
 // ============================================================
+// GAME TAB SCREEN
+// ============================================================
+
+class GameTabScreen extends StatelessWidget {
+  const GameTabScreen({super.key});
+
+  void openSetup(BuildContext context, String mode) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => GameSetupScreen(modeName: mode),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    final modes = [
+      ('Solo', Icons.person, 'Play by yourself'),
+      ('Pass & Play', Icons.people, 'Play with friends'),
+      ('Multiplayer', Icons.groups, 'Challenge other players'),
+      ('Daily Challenge', Icons.bolt, 'Play today’s challenge'),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Game'),
+        actions: const [ThemeToggleButton()],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Text(
+            'Choose Your Game',
+            style: TextStyle(
+              color: scheme.onSurface,
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Select a mode to start playing.',
+            style: TextStyle(color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 25),
+          // Each card fades/slides in one after another.
+          ...List.generate(modes.length, (i) {
+            final mode = modes[i];
+
+            return TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: Duration(milliseconds: 350 + i * 120),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, child) {
+                return Opacity(
+                  opacity: value,
+                  child: Transform.translate(
+                    offset: Offset(0, 24 * (1 - value)),
+                    child: child,
+                  ),
+                );
+              },
+              child: Card(
+                color: scheme.surface,
+                margin: const EdgeInsets.only(bottom: 14),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.all(15),
+                  leading: CircleAvatar(
+                    backgroundColor: scheme.primary.withValues(alpha: 0.15),
+                    child: Icon(mode.$2, color: scheme.primary),
+                  ),
+                  title: Text(
+                    mode.$1,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Text(mode.$3),
+                  trailing: const Icon(Icons.arrow_forward_ios),
+                  onTap: () => openSetup(context, mode.$1),
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// LEADERBOARD SCREEN
+// ============================================================
+
+class LeaderboardScreen extends StatelessWidget {
+  const LeaderboardScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Leaderboard'),
+        actions: const [ThemeToggleButton()],
+      ),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0.3, end: 1),
+              duration: const Duration(milliseconds: 700),
+              curve: Curves.elasticOut,
+              builder: (context, value, child) {
+                return Transform.scale(scale: value, child: child);
+              },
+              child: const Icon(
+                Icons.emoji_events,
+                size: 85,
+                color: Colors.amber,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Leaderboard',
+              style: TextStyle(
+                color: scheme.onSurface,
+                fontSize: 25,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Top players and their scores will appear here.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// RESULTS SCREEN
+// ============================================================
+
+class ResultsScreen extends StatelessWidget {
+  const ResultsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Results'),
+        actions: const [ThemeToggleButton()],
+      ),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0.3, end: 1),
+              duration: const Duration(milliseconds: 700),
+              curve: Curves.elasticOut,
+              builder: (context, value, child) {
+                return Transform.scale(scale: value, child: child);
+              },
+              child: Icon(
+                Icons.analytics_outlined,
+                size: 85,
+                color: scheme.primary,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Your Results',
+              style: TextStyle(
+                color: scheme.onSurface,
+                fontSize: 25,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Your previous games and scores will appear here.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// GAME SETUP - CATEGORY API
+// ============================================================
+
+class CategoryApi {
+  // Replace this with your real backend endpoint.
+  // Example: http://10.0.2.2:5000/api/categories (Android emulator)
+  static const String apiUrl = 'https://your-api.com/categories';
+
+  static Future<List<String>> fetchCategories() async {
+    final response = await http.get(Uri.parse(apiUrl));
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to load categories (${response.statusCode})');
+    }
+
+    final decoded = jsonDecode(response.body);
+
+    final List<dynamic> items;
+    if (decoded is List) {
+      items = decoded;
+    } else if (decoded is Map<String, dynamic> &&
+        decoded['categories'] is List) {
+      items = decoded['categories'] as List<dynamic>;
+    } else {
+      throw Exception('Unexpected categories API response');
+    }
+
+    return items
+        .map<String>((item) {
+      if (item is String) return item;
+
+      if (item is Map<String, dynamic>) {
+        final name = item['name'] ?? item['category'] ?? item['title'];
+        if (name != null) return name.toString();
+      }
+
+      return item.toString();
+    })
+        .where((name) => name.trim().isNotEmpty)
+        .toList();
+  }
+}
+
+// ============================================================
+// GAME SETUP SCREEN
+// ============================================================
+
+class GameSetupScreen extends StatefulWidget {
+  final String modeName;
+
+  const GameSetupScreen({
+    super.key,
+    required this.modeName,
+  });
+
+  @override
+  State<GameSetupScreen> createState() => _GameSetupScreenState();
+}
+
+class _GameSetupScreenState extends State<GameSetupScreen> {
+  List<String> categories = [];
+  String? selectedCategory;
+  String selectedDifficulty = 'Medium';
+  int numberOfQuestions = 10;
+
+  bool isLoading = true;
+  String? errorMessage;
+
+  final List<TextEditingController> playerControllers = [
+    TextEditingController(),
+    TextEditingController(),
+  ];
+
+  bool get isPassAndPlay => widget.modeName == 'Pass & Play';
+
+  @override
+  void initState() {
+    super.initState();
+    loadCategories();
+  }
+
+  Future<void> loadCategories() async {
+    try {
+      final result = await CategoryApi.fetchCategories();
+
+      if (!mounted) return;
+
+      setState(() {
+        categories = result;
+        selectedCategory = categories.isNotEmpty ? categories.first : null;
+        isLoading = false;
+        errorMessage = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+        errorMessage = 'Unable to load categories. Check your API URL.';
+      });
+    }
+  }
+
+  void addPlayer() {
+    if (playerControllers.length >= 4) return;
+
+    setState(() {
+      playerControllers.add(TextEditingController());
+    });
+  }
+
+  void removePlayer(int index) {
+    if (playerControllers.length <= 2) return;
+
+    setState(() {
+      playerControllers[index].dispose();
+      playerControllers.removeAt(index);
+    });
+  }
+
+  void showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  void startGame() {
+    if (selectedCategory == null) {
+      showMessage('Please select a category');
+      return;
+    }
+
+    final List<String> playerNames;
+
+    if (isPassAndPlay) {
+      playerNames =
+          playerControllers.map((controller) => controller.text.trim()).toList();
+
+      if (playerNames.any((name) => name.isEmpty)) {
+        showMessage('Please enter all player names');
+        return;
+      }
+    } else {
+      playerNames = [];
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => GameModeScreen(
+          modeName: widget.modeName,
+          category: selectedCategory,
+          difficulty: selectedDifficulty,
+          questionCount: numberOfQuestions,
+          playerNames: playerNames,
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    for (final controller in playerControllers) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Game Setup'),
+        actions: const [ThemeToggleButton()],
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Customize Your Game',
+                style: TextStyle(
+                  fontSize: 25,
+                  fontWeight: FontWeight.bold,
+                  color: scheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Choose your preferences before starting.',
+                style: TextStyle(
+                  color: scheme.onSurfaceVariant,
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: 28),
+
+              _setupLabel('GAME MODE'),
+              _setupCard(
+                child: Row(
+                  children: [
+                    Icon(Icons.sports_esports, color: scheme.primary, size: 30),
+                    const SizedBox(width: 15),
+                    Text(
+                      widget.modeName,
+                      style: TextStyle(
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
+
+              _setupLabel('CATEGORY'),
+              if (isLoading)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: CircularProgressIndicator(),
+                  ),
+                )
+              else if (errorMessage != null)
+                _setupCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(errorMessage!, style: TextStyle(color: scheme.error)),
+                      TextButton.icon(
+                        onPressed: () {
+                          setState(() {
+                            isLoading = true;
+                            errorMessage = null;
+                          });
+                          loadCategories();
+                        },
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                )
+              else if (categories.isEmpty)
+                  _setupCard(
+                    child: const Text('No categories available from the API.'),
+                  )
+                else
+                  _setupCard(
+                    child: DropdownButtonFormField<String>(
+                      value: selectedCategory,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        border: InputBorder.none,
+                        prefixIcon: Icon(Icons.category_outlined),
+                      ),
+                      hint: const Text('Select Category'),
+                      items: categories.map((category) {
+                        return DropdownMenuItem<String>(
+                          value: category,
+                          child: Text(category),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        setState(() => selectedCategory = value);
+                      },
+                    ),
+                  ),
+              const SizedBox(height: 22),
+
+              _setupLabel('DIFFICULTY'),
+              Row(
+                children: [
+                  _difficultyButton('Easy', Colors.green),
+                  const SizedBox(width: 10),
+                  _difficultyButton('Medium', Colors.orange),
+                  const SizedBox(width: 10),
+                  _difficultyButton('Hard', Colors.red),
+                ],
+              ),
+              const SizedBox(height: 22),
+
+              _setupLabel('NUMBER OF QUESTIONS'),
+              _setupCard(
+                child: DropdownButtonFormField<int>(
+                  value: numberOfQuestions,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    prefixIcon: Icon(Icons.quiz_outlined),
+                  ),
+                  items: [5, 10, 15, 20, 25, 30].map((number) {
+                    return DropdownMenuItem<int>(
+                      value: number,
+                      child: Text('$number Questions'),
+                    );
+                  }).toList(),
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() => numberOfQuestions = value);
+                    }
+                  },
+                ),
+              ),
+
+              if (isPassAndPlay) ...[
+                const SizedBox(height: 28),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _setupLabel('PLAYER NAMES'),
+                    Text(
+                      '${playerControllers.length}/4 Players',
+                      style: TextStyle(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Enter the names of 2–4 players.',
+                  style: TextStyle(
+                    color: scheme.onSurfaceVariant,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ...List.generate(playerControllers.length, (index) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _setupCard(
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 17,
+                            backgroundColor: scheme.primary,
+                            child: Text(
+                              '${index + 1}',
+                              style: TextStyle(
+                                color: scheme.onPrimary,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: TextField(
+                              controller: playerControllers[index],
+                              decoration: InputDecoration(
+                                hintText: 'Player ${index + 1} Name',
+                                border: InputBorder.none,
+                              ),
+                            ),
+                          ),
+                          if (playerControllers.length > 2)
+                            IconButton(
+                              onPressed: () => removePlayer(index),
+                              icon: const Icon(
+                                Icons.remove_circle_outline,
+                                color: Colors.red,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+                if (playerControllers.length < 4)
+                  OutlinedButton.icon(
+                    onPressed: addPlayer,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add Player'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: scheme.primary,
+                    ),
+                  ),
+              ],
+
+              const SizedBox(height: 35),
+              SizedBox(
+                width: double.infinity,
+                height: 55,
+                child: ElevatedButton.icon(
+                  onPressed: isLoading || categories.isEmpty ? null : startGame,
+                  icon: const Icon(Icons.play_arrow),
+                  label: const Text(
+                    'START GAME',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: scheme.primary,
+                    foregroundColor: scheme.onPrimary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _setupLabel(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.bold,
+          letterSpacing: 1.2,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+      ),
+    );
+  }
+
+  Widget _setupCard({required Widget child}) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _difficultyButton(String difficulty, Color color) {
+    final selected = selectedDifficulty == difficulty;
+    final scheme = Theme.of(context).colorScheme;
+
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          setState(() => selectedDifficulty = difficulty);
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(
+            color: selected ? color.withValues(alpha: 0.18) : scheme.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? color : scheme.outlineVariant,
+              width: selected ? 2 : 1,
+            ),
+          ),
+          child: Center(
+            child: Text(
+              difficulty,
+              style: TextStyle(
+                color: selected ? color : scheme.onSurface,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
 // GAME MODE PLACEHOLDER SCREEN
 // ============================================================
 
 class GameModeScreen extends StatelessWidget {
   final String modeName;
+  final String? category;
+  final String? difficulty;
+  final int? questionCount;
+  final List<String> playerNames;
 
   const GameModeScreen({
     super.key,
     required this.modeName,
+    this.category,
+    this.difficulty,
+    this.questionCount,
+    this.playerNames = const [],
   });
+
+  // Temporary questions for testing.
+  // Replace these with questions loaded from your API.
+  List<QuizQuestion> get demoQuestions => const [
+    QuizQuestion(
+      question: 'What is Flutter?',
+      options: [
+        'A programming language',
+        'A UI framework',
+        'A database',
+        'An operating system',
+      ],
+      correctAnswerIndex: 1,
+    ),
+    QuizQuestion(
+      question: 'Which language is used in Flutter?',
+      options: [
+        'Python',
+        'Java',
+        'Dart',
+        'C++',
+      ],
+      correctAnswerIndex: 2,
+    ),
+    QuizQuestion(
+      question: 'Which widget is used for a vertical layout?',
+      options: [
+        'Row',
+        'Stack',
+        'Container',
+        'Column',
+      ],
+      correctAnswerIndex: 3,
+    ),
+  ];
+
+  void _startGame(BuildContext context) {
+    if (demoQuestions.isEmpty) return;
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => QuestionScreen(questions: demoQuestions),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1157,12 +2050,13 @@ class GameModeScreen extends StatelessWidget {
         title: Text(modeName),
         actions: const [ThemeToggleButton()],
       ),
-      body: Center(
-        child: Padding(
+      body: SafeArea(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              const SizedBox(height: 25),
               Icon(
                 Icons.sports_esports,
                 color: scheme.primary,
@@ -1187,18 +2081,831 @@ class GameModeScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 30),
-              ElevatedButton(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Quiz functionality coming soon!'),
+
+              // GAME INFORMATION
+              _infoCard(
+                context,
+                icon: Icons.category,
+                title: 'Category',
+                value: category ?? 'Not selected',
+              ),
+              _infoCard(
+                context,
+                icon: Icons.signal_cellular_alt,
+                title: 'Difficulty',
+                value: difficulty ?? 'Not selected',
+              ),
+              _infoCard(
+                context,
+                icon: Icons.quiz,
+                title: 'Number of Questions',
+                value: '${questionCount ?? demoQuestions.length}',
+              ),
+              if (playerNames.isNotEmpty)
+                _infoCard(
+                  context,
+                  icon: Icons.people,
+                  title: 'Players',
+                  value: playerNames.join(', '),
+                ),
+
+              const SizedBox(height: 30),
+
+              // START GAME
+              SizedBox(
+                width: double.infinity,
+                height: 55,
+                child: ElevatedButton.icon(
+                  onPressed: () => _startGame(context),
+                  icon: const Icon(Icons.play_arrow),
+                  label: const Text(
+                    'START GAME',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
                     ),
-                  );
-                },
-                child: const Text('START GAME'),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: scheme.primary,
+                    foregroundColor: scheme.onPrimary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _infoCard(
+      BuildContext context, {
+        required IconData icon,
+        required String title,
+        required String value,
+      }) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: scheme.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: scheme.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  style: TextStyle(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// QUESTION MODEL
+// ============================================================
+
+class QuizQuestion {
+  final String question;
+  final List<String> options;
+  final int correctAnswerIndex;
+
+  const QuizQuestion({
+    required this.question,
+    required this.options,
+    required this.correctAnswerIndex,
+  });
+}
+
+// ============================================================
+// QUESTION SCREEN
+// ============================================================
+
+class QuestionScreen extends StatefulWidget {
+  final List<QuizQuestion> questions;
+
+  const QuestionScreen({
+    super.key,
+    required this.questions,
+  });
+
+  @override
+  State<QuestionScreen> createState() => _QuestionScreenState();
+}
+
+class _QuestionScreenState extends State<QuestionScreen> {
+  static const int questionDuration = 20;
+
+  Timer? _timer;
+
+  int currentQuestionIndex = 0;
+  int secondsLeft = questionDuration;
+  int score = 0;
+
+  bool usedFiftyFifty = false;
+  bool usedSkip = false;
+  bool isAnswered = false;
+  bool isCompleted = false;
+
+  int? selectedAnswerIndex;
+
+  Set<int> hiddenOptions = {};
+
+  QuizQuestion get currentQuestion => widget.questions[currentQuestionIndex];
+
+  @override
+  void initState() {
+    super.initState();
+
+    if (widget.questions.isNotEmpty) {
+      _startTimer();
+    } else {
+      isCompleted = true;
+    }
+  }
+
+  // ==========================================================
+  // COUNTDOWN TIMER
+  // ==========================================================
+
+  void _startTimer() {
+    _timer?.cancel();
+
+    secondsLeft = questionDuration;
+
+    _timer = Timer.periodic(
+      const Duration(seconds: 1),
+          (timer) {
+        if (!mounted || isAnswered || isCompleted) {
+          timer.cancel();
+          return;
+        }
+
+        if (secondsLeft > 0) {
+          setState(() {
+            secondsLeft--;
+          });
+        } else {
+          timer.cancel();
+          _timeOut();
+        }
+      },
+    );
+  }
+
+  void _timeOut() {
+    if (isAnswered || isCompleted) return;
+
+    setState(() {
+      isAnswered = true;
+      selectedAnswerIndex = -1;
+    });
+
+    Future.delayed(const Duration(milliseconds: 1200), () {
+      if (mounted) {
+        _nextQuestion();
+      }
+    });
+  }
+
+  // ==========================================================
+  // SELECT ANSWER
+  // ==========================================================
+
+  void _selectAnswer(int index) {
+    if (isAnswered || hiddenOptions.contains(index)) return;
+
+    _timer?.cancel();
+
+    setState(() {
+      selectedAnswerIndex = index;
+      isAnswered = true;
+
+      if (index == currentQuestion.correctAnswerIndex) {
+        score += 10;
+      }
+    });
+
+    Future.delayed(const Duration(milliseconds: 1200), () {
+      if (mounted) {
+        _nextQuestion();
+      }
+    });
+  }
+
+  // ==========================================================
+  // 50 / 50 LIFELINE
+  // ==========================================================
+
+  void _useFiftyFifty() {
+    if (usedFiftyFifty || isAnswered || isCompleted) return;
+
+    final correctIndex = currentQuestion.correctAnswerIndex;
+
+    final wrongIndexes = List.generate(4, (i) => i)
+        .where((i) => i != correctIndex)
+        .toList();
+
+    wrongIndexes.shuffle();
+
+    setState(() {
+      usedFiftyFifty = true;
+
+      // Remove two incorrect options.
+      hiddenOptions = wrongIndexes.take(2).toSet();
+    });
+  }
+
+  // ==========================================================
+  // SKIP LIFELINE
+  // ==========================================================
+
+  void _useSkip() {
+    if (usedSkip || isAnswered || isCompleted) return;
+
+    setState(() {
+      usedSkip = true;
+    });
+
+    _nextQuestion();
+  }
+
+  // ==========================================================
+  // NEXT QUESTION
+  // ==========================================================
+
+  void _nextQuestion() {
+    _timer?.cancel();
+
+    if (!mounted) return;
+
+    if (currentQuestionIndex < widget.questions.length - 1) {
+      setState(() {
+        currentQuestionIndex++;
+
+        secondsLeft = questionDuration;
+        isAnswered = false;
+        selectedAnswerIndex = null;
+        hiddenOptions = {};
+      });
+
+      _startTimer();
+    } else {
+      setState(() {
+        isCompleted = true;
+      });
+    }
+  }
+
+  // ==========================================================
+  // ANSWER COLOR
+  // ==========================================================
+
+  Color _answerColor(int index, ColorScheme scheme) {
+    if (!isAnswered) {
+      return scheme.surface;
+    }
+
+    if (index == currentQuestion.correctAnswerIndex) {
+      return Colors.green.withValues(alpha: 0.18);
+    }
+
+    if (index == selectedAnswerIndex) {
+      return Colors.red.withValues(alpha: 0.18);
+    }
+
+    return scheme.surface;
+  }
+
+  Color _answerBorderColor(int index, ColorScheme scheme) {
+    if (!isAnswered) {
+      return index == selectedAnswerIndex
+          ? scheme.primary
+          : scheme.outlineVariant;
+    }
+
+    if (index == currentQuestion.correctAnswerIndex) {
+      return Colors.green;
+    }
+
+    if (index == selectedAnswerIndex) {
+      return Colors.red;
+    }
+
+    return scheme.outlineVariant;
+  }
+
+  // ==========================================================
+  // DISPOSE
+  // ==========================================================
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  // ==========================================================
+  // BUILD
+  // ==========================================================
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: const Text(
+          'Quiz Arena',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        actions: const [ThemeToggleButton()],
+      ),
+      body: SafeArea(
+        child: isCompleted
+            ? _buildResultScreen(scheme)
+            : _buildQuestionScreen(scheme),
+      ),
+    );
+  }
+
+  // ==========================================================
+  // QUESTION UI
+  // ==========================================================
+
+  Widget _buildQuestionScreen(ColorScheme scheme) {
+    final progress = secondsLeft / questionDuration;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // QUESTION NUMBER AND SCORE
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Question ${currentQuestionIndex + 1}/${widget.questions.length}',
+                style: TextStyle(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 15,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.stars_rounded, color: scheme.primary),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Score: $score',
+                      style: TextStyle(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
+
+          const SizedBox(height: 22),
+
+          // QUESTION PROGRESS
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: LinearProgressIndicator(
+              value: (currentQuestionIndex + 1) / widget.questions.length,
+              minHeight: 8,
+              backgroundColor: scheme.surfaceContainerHighest,
+              valueColor: AlwaysStoppedAnimation<Color>(scheme.primary),
+            ),
+          ),
+
+          const SizedBox(height: 25),
+
+          // COUNTDOWN TIMER
+          Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 400),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 25,
+                vertical: 14,
+              ),
+              decoration: BoxDecoration(
+                color: secondsLeft <= 5
+                    ? Colors.red.withValues(alpha: 0.15)
+                    : scheme.primary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: secondsLeft <= 5 ? Colors.red : scheme.primary,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.timer_outlined,
+                    color: secondsLeft <= 5 ? Colors.red : scheme.primary,
+                    size: 25,
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    '$secondsLeft sec',
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.bold,
+                      color: secondsLeft <= 5 ? Colors.red : scheme.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 15),
+
+          // TIMER PROGRESS
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey(currentQuestionIndex),
+              tween: Tween(begin: 1, end: progress),
+              duration: const Duration(milliseconds: 400),
+              builder: (context, value, child) {
+                return LinearProgressIndicator(
+                  value: value,
+                  minHeight: 6,
+                  backgroundColor: scheme.surfaceContainerHighest,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    secondsLeft <= 5 ? Colors.red : scheme.primary,
+                  ),
+                );
+              },
+            ),
+          ),
+
+          const SizedBox(height: 30),
+
+          // QUESTION CARD WITH ANIMATION
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 500),
+            transitionBuilder: (child, animation) {
+              return FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0.15, 0),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
+              );
+            },
+            child: Container(
+              key: ValueKey(currentQuestionIndex),
+              width: double.infinity,
+              padding: const EdgeInsets.all(25),
+              decoration: BoxDecoration(
+                color: scheme.surface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: scheme.primary.withValues(alpha: 0.4),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.deepPurple.withValues(alpha: 0.08),
+                    blurRadius: 15,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.help_outline_rounded,
+                    color: scheme.primary,
+                    size: 38,
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    currentQuestion.question,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: scheme.onSurface,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      height: 1.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 25),
+
+          // ANSWER OPTIONS
+          ...List.generate(4, (index) {
+            if (hiddenOptions.contains(index)) {
+              return const SizedBox(height: 0);
+            }
+
+            final labels = ['A', 'B', 'C', 'D'];
+
+            final isCorrect = index == currentQuestion.correctAnswerIndex;
+            final isSelected = index == selectedAnswerIndex;
+
+            return Padding(
+              key: ValueKey('question_${currentQuestionIndex}_option_$index'),
+              padding: const EdgeInsets.only(bottom: 13),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 300),
+                decoration: BoxDecoration(
+                  color: _answerColor(index, scheme),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(
+                    color: _answerBorderColor(index, scheme),
+                    width: 1.5,
+                  ),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(15),
+                  onTap: () => _selectAnswer(index),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 19,
+                          backgroundColor: isAnswered && isCorrect
+                              ? Colors.green
+                              : isAnswered && isSelected
+                              ? Colors.red
+                              : scheme.primary.withValues(alpha: 0.15),
+                          child: Text(
+                            labels[index],
+                            style: TextStyle(
+                              color: isAnswered && (isCorrect || isSelected)
+                                  ? Colors.white
+                                  : scheme.primary,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 15),
+                        Expanded(
+                          child: Text(
+                            currentQuestion.options[index],
+                            style: TextStyle(
+                              color: scheme.onSurface,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (isAnswered && isCorrect)
+                          const Icon(Icons.check_circle, color: Colors.green),
+                        if (isAnswered && isSelected && !isCorrect)
+                          const Icon(Icons.cancel, color: Colors.red),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+
+          // ANSWER FEEDBACK
+          if (isAnswered)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Center(
+                child: Text(
+                  selectedAnswerIndex == -1
+                      ? 'Time is up!'
+                      : selectedAnswerIndex ==
+                      currentQuestion.correctAnswerIndex
+                      ? 'Correct answer! +10 points'
+                      : 'Incorrect answer!',
+                  style: TextStyle(
+                    color: selectedAnswerIndex ==
+                        currentQuestion.correctAnswerIndex
+                        ? Colors.green
+                        : Colors.red,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+
+          const SizedBox(height: 25),
+
+          // LIFELINES
+          Text(
+            'LIFELINES',
+            style: TextStyle(
+              color: scheme.primary,
+              fontWeight: FontWeight.bold,
+              fontSize: 14,
+              letterSpacing: 1.3,
+            ),
+          ),
+
+          const SizedBox(height: 15),
+
+          Row(
+            children: [
+              Expanded(
+                child: _buildLifeline(
+                  icon: Icons.filter_2,
+                  title: '50 / 50',
+                  subtitle: 'Remove 2 answers',
+                  used: usedFiftyFifty,
+                  onTap: _useFiftyFifty,
+                  scheme: scheme,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildLifeline(
+                  icon: Icons.skip_next_rounded,
+                  title: 'Skip',
+                  subtitle: 'Next question',
+                  used: usedSkip,
+                  onTap: _useSkip,
+                  scheme: scheme,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 25),
+        ],
+      ),
+    );
+  }
+
+  // ==========================================================
+  // LIFELINE BUTTON
+  // ==========================================================
+
+  Widget _buildLifeline({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool used,
+    required VoidCallback onTap,
+    required ColorScheme scheme,
+  }) {
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 300),
+      opacity: used ? 0.4 : 1,
+      child: InkWell(
+        onTap: used || isAnswered ? null : onTap,
+        borderRadius: BorderRadius.circular(15),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: scheme.surface,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: scheme.outlineVariant),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, color: scheme.primary, size: 27),
+              const SizedBox(height: 8),
+              Text(
+                title,
+                style: TextStyle(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                used ? 'Already used' : subtitle,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: scheme.onSurfaceVariant,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ==========================================================
+  // RESULT SCREEN
+  // ==========================================================
+
+  Widget _buildResultScreen(ColorScheme scheme) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(25),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.emoji_events_rounded,
+              color: Colors.amber,
+              size: 100,
+            ),
+            const SizedBox(height: 25),
+            Text(
+              'Quiz Completed!',
+              style: TextStyle(
+                color: scheme.onSurface,
+                fontSize: 27,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 15),
+            Text(
+              'Your final score',
+              style: TextStyle(
+                color: scheme.onSurfaceVariant,
+                fontSize: 16,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: score.toDouble()),
+              duration: const Duration(milliseconds: 1200),
+              builder: (context, value, child) {
+                return Text(
+                  '${value.toInt()}',
+                  style: TextStyle(
+                    color: scheme.primary,
+                    fontSize: 48,
+                    fontWeight: FontWeight.bold,
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 30),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  // Return all the way to the main screen with the bottom nav bar.
+                  Navigator.popUntil(context, (route) => route.isFirst);
+                },
+                icon: const Icon(Icons.home),
+                label: const Text('BACK TO HOME'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: scheme.primary,
+                  foregroundColor: scheme.onPrimary,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
