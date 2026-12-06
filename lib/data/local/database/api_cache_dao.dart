@@ -1,4 +1,4 @@
-import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_sqlcipher/sqflite.dart';
 import 'package:quiz_arena/data/local/database/app_database.dart';
 
 /// Stores API responses so previously loaded data works offline.
