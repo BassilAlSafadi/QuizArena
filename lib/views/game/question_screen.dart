@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:quiz_arena/data/repositories/score_repository.dart';
+import 'package:quiz_arena/data/repositories/match_repository.dart';
 import 'package:quiz_arena/data/local/leaderboard_store.dart';
 import 'package:quiz_arena/data/local/results_store.dart';
 import 'package:quiz_arena/data/models/game_result.dart';
+import 'package:quiz_arena/data/models/match_record.dart';
 import 'package:quiz_arena/data/models/quiz_question.dart';
 import 'package:quiz_arena/views/widgets/theme_toggle_button.dart';
 
@@ -43,6 +44,10 @@ class _QuestionScreenState extends State<QuestionScreen> {
 
   Set<int> hiddenOptions = {};
 
+  // Saved to SQLite (match_answers) when the game ends.
+  final List<MatchAnswer> _answers = [];
+  DateTime _shownAt = DateTime.now();
+
   QuizQuestion get currentQuestion => widget.questions[currentQuestionIndex];
 
   @override
@@ -64,6 +69,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
     _timer?.cancel();
 
     secondsLeft = questionDuration;
+    _shownAt = DateTime.now();
 
     _timer = Timer.periodic(
       const Duration(seconds: 1),
@@ -87,6 +93,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
 
   void _timeOut() {
     if (isAnswered || isCompleted) return;
+    _recordAnswer(null);
 
     setState(() {
       isAnswered = true;
@@ -108,6 +115,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
     if (isAnswered || hiddenOptions.contains(index)) return;
 
     _timer?.cancel();
+    _recordAnswer(index);
 
     setState(() {
       selectedAnswerIndex = index;
@@ -154,12 +162,28 @@ class _QuestionScreenState extends State<QuestionScreen> {
 
   void _useSkip() {
     if (usedSkip || isAnswered || isCompleted) return;
+    _recordAnswer(null);
 
     setState(() {
       usedSkip = true;
     });
 
     _nextQuestion();
+  }
+
+  /// Remembers how the current question was answered ([chosen] null = skipped
+  /// or timed out) so the review and the history can be stored in SQLite.
+  void _recordAnswer(int? chosen) {
+    final q = currentQuestion;
+    _answers.add(MatchAnswer(
+      question: q.question,
+      chosenAnswer: chosen == null ? null : q.options[chosen],
+      correctAnswer: q.options[q.correctAnswerIndex],
+      isCorrect: chosen == q.correctAnswerIndex,
+      timeTakenMs: chosen == null
+          ? questionDuration * 1000
+          : DateTime.now().difference(_shownAt).inMilliseconds,
+    ));
   }
 
   // ==========================================================
@@ -195,10 +219,10 @@ class _QuestionScreenState extends State<QuestionScreen> {
       );
       ResultsStore.add(result);
       LeaderboardStore.addScore(LeaderboardStore.currentPlayer, score);
-      // Offline-first: queued in SQLite, uploaded to Firestore when online.
-      context
-          .read<ScoreRepository>()
-          .submit(result, LeaderboardStore.currentPlayer);
+      // Offline-first: match + answers + upload queue are saved in SQLite in
+      // one transaction; the SyncService uploads the score when online.
+      context.read<MatchRepository>().saveGame(
+          result, LeaderboardStore.currentPlayer, List.of(_answers));
 
       setState(() {
         isCompleted = true;
