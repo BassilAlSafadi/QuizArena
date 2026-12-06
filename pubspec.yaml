@@ -1,5 +1,5 @@
-name: project
-description: "A new Flutter project."
+name: quiz_arena
+description: "Quiz Arena - a competitive trivia challenge platform built with Flutter."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -37,6 +37,15 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+  dio: ^5.11.1
+  sqflite: ^2.4.2
+  path: ^1.9.1
+  connectivity_plus: ^7.3.2
+  uuid: ^4.6.0
+  provider: ^6.1.5+1
+  firebase_core: ^5.1.0
+  firebase_auth: ^7.0.1
+  cloud_firestore: ^7.1.0
 
 dev_dependencies:
   flutter_test:
@@ -61,7 +70,7 @@ flutter:
   uses-material-design: true
 
   assets:
-    - Assets/quiz_arena_logo.jpg
+    - assets/quiz_arena_logo.jpg
 
   # To add assets to your application, add an assets section, like this:
   # assets:
