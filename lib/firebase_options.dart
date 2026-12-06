@@ -8,12 +8,12 @@ class DefaultFirebaseOptions {
   static const String _placeholder = 'REPLACE_ME';
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: _placeholder,
-    appId: _placeholder,
-    messagingSenderId: _placeholder,
-    projectId: _placeholder,
+    apiKey: 'AIzaSyBcdOCT523OE7_NOCbY6GkiFM1osPCk7EY',
+    appId: '1:21504423699:android:867403fc3b882da0424ce6',
+    messagingSenderId: '21504423699',
+    projectId: 'quiz-arena-d071c',
+    storageBucket: 'quiz-arena-d071c.firebasestorage.app',
   );
-
   static FirebaseOptions get currentPlatform => android;
   static bool get isConfigured => currentPlatform.apiKey != _placeholder;
 }
