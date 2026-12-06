@@ -1,5 +1,5 @@
 import 'package:path/path.dart' as p;
-import 'package:sqflite_sqlcipher/sqflite.dart';
+import 'package:sqflite/sqflite.dart';
 
 /// SQLite database. Requirement 2 needs the API cache and the offline queue;
 /// the remaining tables of Requirement 3 (players, matches, packs, ...) are

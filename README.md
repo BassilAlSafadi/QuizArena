@@ -6,9 +6,14 @@ Trivia Challenge Platform (Flutter) - CSE 431 / CSE 442 Mobile Programming, Fall
 
 ```bash
 flutter pub get
-flutter run
+cp env/dev.example.json env/dev.json      # put your Gemini API key inside (git-ignored)
+flutter run --dart-define-from-file=env/dev.json
 flutter analyze
+flutter test
 ```
+
+Firebase: run `flutterfire configure` once (see `docs/REQUIREMENT_2_IMPLEMENTATION.md` §16).
+Full explanation of the architecture and Requirement #2: [docs/REQUIREMENT_2_IMPLEMENTATION.md](docs/REQUIREMENT_2_IMPLEMENTATION.md).
 
 ## Architecture (MVVM)
 
@@ -23,16 +28,17 @@ lib/
   core/
     theme/                   AppTheme (light/dark M3) + themeNotifier
     utils/                   validators and helpers
-    config/                  [TODO] dev/prod env config (--dart-define)
-    network/interceptors/    [TODO] Dio client + logging/token/retry/error interceptors
-    errors/                  [TODO] app exception types
+    config/                  dev/prod env config (--dart-define)
+    di/                      wiring of all layers (Provider)
+    network/                 Dio client + logging/token/rate-limit/retry/error interceptors
+    errors/                  app exception types
   data/
     models/                  plain data classes (QuizQuestion, GameResult, LeaderboardEntry)
     local/                   current local storage (SharedPreferences) + stores
-      database/              [TODO] SQLite (encrypted) tables, DAOs, pending queue
-    remote/                  API / Firebase data sources (CategoryApi for now)
-    repositories/            [TODO] single source of truth used by view-models
-  viewmodels/                [TODO] Provider ChangeNotifiers, one per feature
+      database/              SQLite: api_cache + pending_changes (Req 3 adds the rest + encryption)
+    remote/                  Gemini, Open Trivia DB, Firestore data sources
+    repositories/            single source of truth used by view-models
+  viewmodels/                Provider ChangeNotifiers (QuizLoaderViewModel so far)
   views/
     auth/                    login, signup, login success dialog
     home/                    bottom navigation shell, home screen
