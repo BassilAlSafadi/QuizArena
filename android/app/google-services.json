@@ -12,7 +12,20 @@
           "package_name": "com.quizarena.quiz_arena"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "21504423699-q5qsumv3op62i1grq1cv54nj4n3vfi6j.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.quizarena.quiz_arena",
+            "certificate_hash": "217eb987c06c6c22a4a47b5d59f6f5d79a8f8756"
+          }
+        },
+        {
+          "client_id": "21504423699-71lh2go52bsgcpkrseafjhrd5h6a8307.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBcdOCT523OE7_NOCbY6GkiFM1osPCk7EY"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "21504423699-71lh2go52bsgcpkrseafjhrd5h6a8307.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
