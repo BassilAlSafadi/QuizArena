@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 import 'package:quiz_arena/data/repositories/auth_repository.dart';
 import 'package:quiz_arena/core/utils/validators.dart';
 import 'package:quiz_arena/views/widgets/auth_background.dart';
+import 'package:quiz_arena/views/home/main_navigation_screen.dart';
 import 'package:quiz_arena/views/widgets/auth_card.dart';
+import 'package:quiz_arena/views/widgets/google_sign_in_button.dart';
 import 'package:quiz_arena/views/widgets/password_rules_hint.dart';
 
 class SignupScreen extends StatefulWidget {
@@ -79,6 +81,20 @@ class _SignupScreenState extends State<SignupScreen> {
     Navigator.pop(context); // back to login
     messenger.showSnackBar(
       const SnackBar(content: Text('Account created! Please log in.')),
+    );
+  }
+
+  Future<void> googleSignIn() async {
+    final error = await context.read<AuthRepository>().signInWithGoogle();
+    if (error != null) {
+      _showMessage(error);
+      return;
+    }
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
+      (route) => false,
     );
   }
 
@@ -204,6 +220,8 @@ class _SignupScreenState extends State<SignupScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 14),
+                GoogleSignInButton(onPressed: googleSignIn),
                 const SizedBox(height: 15),
                 TextButton(
                   onPressed: () => Navigator.pop(context),

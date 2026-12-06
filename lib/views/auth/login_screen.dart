@@ -7,6 +7,7 @@ import 'package:quiz_arena/views/auth/signup_screen.dart';
 import 'package:quiz_arena/views/home/main_navigation_screen.dart';
 import 'package:quiz_arena/views/widgets/auth_background.dart';
 import 'package:quiz_arena/views/widgets/auth_card.dart';
+import 'package:quiz_arena/views/widgets/google_sign_in_button.dart';
 import 'package:quiz_arena/views/widgets/password_rules_hint.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -83,6 +84,19 @@ class _LoginScreenState extends State<LoginScreen> {
           return FadeTransition(opacity: animation, child: child);
         },
       ),
+    );
+  }
+
+  Future<void> googleSignIn() async {
+    final error = await context.read<AuthRepository>().signInWithGoogle();
+    if (error != null) {
+      _showMessage(error);
+      return;
+    }
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
     );
   }
 
@@ -186,6 +200,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 14),
+                GoogleSignInButton(onPressed: googleSignIn),
                 const SizedBox(height: 18),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,

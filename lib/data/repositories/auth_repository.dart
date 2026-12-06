@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:quiz_arena/data/local/app_storage.dart';
 import 'package:quiz_arena/data/remote/firebase_bootstrap.dart';
 import 'package:quiz_arena/data/repositories/sync_trigger.dart';
@@ -48,6 +49,39 @@ class AuthRepository {
     }
   }
 
+  static bool _googleReady = false;
+
+  /// Signs in (or creates the account on first use) with Google.
+  Future<String?> signInWithGoogle() async {
+    if (!usesFirebase) return 'Google sign-in needs Firebase to be configured.';
+    try {
+      if (!_googleReady) {
+        await GoogleSignIn.instance.initialize();
+        _googleReady = true;
+      }
+      final account = await GoogleSignIn.instance.authenticate();
+      final idToken = account.authentication.idToken;
+      if (idToken == null) return 'Google sign-in failed';
+      final cred = await FirebaseAuth.instance
+          .signInWithCredential(GoogleAuthProvider.credential(idToken: idToken));
+      final user = cred.user!;
+      final email = user.email ?? account.email;
+      final name = (user.displayName?.trim().isNotEmpty ?? false)
+          ? user.displayName!.trim()
+          : email.split('@').first;
+      await AppStorage.openSession(email, name);
+      await _sync.queueProfile(uid: user.uid, name: name, email: email);
+      return null;
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) {
+        return 'Google sign-in was cancelled';
+      }
+      return 'Google sign-in failed. Please try again.';
+    } on FirebaseAuthException catch (e) {
+      return _message(e);
+    }
+  }
+
   Future<String?> sendPasswordReset(String email) async {
     if (!usesFirebase) return 'Password recovery needs Firebase to be configured.';
     try {
@@ -59,7 +93,10 @@ class AuthRepository {
   }
 
   Future<void> logout() async {
-    if (usesFirebase) await FirebaseAuth.instance.signOut();
+    if (usesFirebase) {
+      await FirebaseAuth.instance.signOut();
+      if (_googleReady) await GoogleSignIn.instance.signOut();
+    }
     await AppStorage.logout();
   }
 
