@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:quiz_arena/data/repositories/match_repository.dart';
+import 'package:quiz_arena/core/services/notification_service.dart';
+import 'package:quiz_arena/core/services/voice_service.dart';
 import 'package:quiz_arena/data/local/leaderboard_store.dart';
 import 'package:quiz_arena/data/local/results_store.dart';
 import 'package:quiz_arena/data/models/game_result.dart';
@@ -30,7 +32,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
   static const int questionDuration = 20;
 
   Timer? _timer;
-
+  late final VoiceService _voice;
   int currentQuestionIndex = 0;
   int secondsLeft = questionDuration;
   int score = 0;
@@ -53,6 +55,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
   @override
   void initState() {
     super.initState();
+    _voice = context.read<VoiceService>();
 
     if (widget.questions.isNotEmpty) {
       _startTimer();
@@ -64,7 +67,17 @@ class _QuestionScreenState extends State<QuestionScreen> {
   // ==========================================================
   // COUNTDOWN TIMER
   // ==========================================================
-
+  void _askByVoice() {
+    final q = currentQuestion;
+    _voice.readAndListen(
+      question: q.question,
+      options: q.options,
+      isHidden: (i) => hiddenOptions.contains(i),
+      onAnswer: (i) {
+        if (mounted && !isAnswered) _selectAnswer(i);
+      },
+    );
+  }
   void _startTimer() {
     _timer?.cancel();
 
@@ -89,10 +102,12 @@ class _QuestionScreenState extends State<QuestionScreen> {
         }
       },
     );
+    _askByVoice();
   }
 
   void _timeOut() {
     if (isAnswered || isCompleted) return;
+    _voice.stop();
     _recordAnswer(null);
 
     setState(() {
@@ -113,6 +128,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
 
   void _selectAnswer(int index) {
     if (isAnswered || hiddenOptions.contains(index)) return;
+    _voice.stop();
 
     _timer?.cancel();
     _recordAnswer(index);
@@ -162,6 +178,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
 
   void _useSkip() {
     if (usedSkip || isAnswered || isCompleted) return;
+    _voice.stop();
     _recordAnswer(null);
 
     setState(() {
@@ -223,7 +240,8 @@ class _QuestionScreenState extends State<QuestionScreen> {
       // one transaction; the SyncService uploads the score when online.
       context.read<MatchRepository>().saveGame(
           result, LeaderboardStore.currentPlayer, List.of(_answers));
-
+      // Reset the "streak is about to end" reminder.
+      context.read<NotificationService>().onGameFinished();
       setState(() {
         isCompleted = true;
       });
@@ -274,6 +292,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
 
   @override
   void dispose() {
+    _voice.stop();
     _timer?.cancel();
     super.dispose();
   }
@@ -293,7 +312,25 @@ class _QuestionScreenState extends State<QuestionScreen> {
           'Quiz Arena',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
-        actions: const [ThemeToggleButton()],
+        actions: [
+          ValueListenableBuilder<bool>(
+            valueListenable: _voice.enabled,
+            builder: (_, on, __) => IconButton(
+              tooltip: on ? 'Turn voice off' : 'Turn voice on',
+              icon: Icon(on ? Icons.volume_up : Icons.volume_off),
+              onPressed: () {
+                final turnOn = !on;
+                _voice.enabled.value = turnOn;
+                if (turnOn && !isAnswered && !isCompleted) {
+                  _askByVoice();
+                } else {
+                  _voice.stop();
+                }
+              },
+            ),
+          ),
+          const ThemeToggleButton(),
+        ],
       ),
       body: SafeArea(
         child: isCompleted
