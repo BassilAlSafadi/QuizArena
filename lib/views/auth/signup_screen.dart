@@ -53,7 +53,11 @@ class _SignupScreenState extends State<SignupScreen> {
       _showMessage('Please fill in all fields');
       return;
     }
-
+    final nickError = nicknameError(nameController.text);
+    if (nickError != null) {
+      _showMessage(nickError);
+      return;
+    }
     final passwordError = passwordRequirementError(passwordController.text);
     if (passwordError != null) {
       _showMessage(passwordError);

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:quiz_arena/data/repositories/category_repository.dart';
 import 'package:quiz_arena/views/game/game_mode_screen.dart';
 import 'package:quiz_arena/views/widgets/theme_toggle_button.dart';
+import 'package:quiz_arena/core/utils/validators.dart';
 
 class GameSetupScreen extends StatefulWidget {
   final String modeName;
@@ -98,14 +99,21 @@ class _GameSetupScreenState extends State<GameSetupScreen> {
       return;
     }
 
+    final countError = questionCountError(numberOfQuestions);
+    if (countError != null) {
+      showMessage(countError);
+      return;
+    }
+
     final List<String> playerNames;
 
     if (isPassAndPlay) {
       playerNames =
           playerControllers.map((controller) => controller.text.trim()).toList();
 
-      if (playerNames.any((name) => name.isEmpty)) {
-        showMessage('Please enter all player names');
+      final namesError = passAndPlayNamesError(playerNames);
+      if (namesError != null) {
+        showMessage(namesError);
         return;
       }
     } else {
@@ -262,7 +270,7 @@ class _GameSetupScreenState extends State<GameSetupScreen> {
                     border: InputBorder.none,
                     prefixIcon: Icon(Icons.quiz_outlined),
                   ),
-                  items: [5, 10, 15, 20, 25, 30].map((number) {
+                  items: [5, 10, 15, 20, 25, 30, 40, 50].map((number) {
                     return DropdownMenuItem<int>(
                       value: number,
                       child: Text('$number Questions'),
