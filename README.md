@@ -10,6 +10,8 @@ cp env/dev.example.json env/dev.json      # put your Gemini API key inside (git-
 flutter run --dart-define-from-file=env/dev.json
 flutter analyze
 flutter test
+# On a connected Android emulator/device:
+flutter test integration_test -d emulator-5554
 ```
 
 Firebase: run `flutterfire configure` once (see `docs/REQUIREMENT_2_IMPLEMENTATION.md` §16).
@@ -35,10 +37,10 @@ lib/
   data/
     models/                  plain data classes (QuizQuestion, GameResult, LeaderboardEntry)
     local/                   current local storage (SharedPreferences) + stores
-      database/              SQLite: api_cache + pending_changes (Req 3 adds the rest + encryption)
+      database/              SQLCipher SQLite schema, DAOs and offline queues
     remote/                  Gemini, Open Trivia DB, Firestore data sources
     repositories/            single source of truth used by view-models
-  viewmodels/                Provider ChangeNotifiers (QuizLoaderViewModel so far)
+  viewmodels/                Provider ChangeNotifiers for quiz loading and match history
   views/
     auth/                    login, signup, login success dialog
     home/                    bottom navigation shell, home screen
@@ -46,13 +48,15 @@ lib/
     leaderboard/             leaderboard + ranking podium
     results/                 results + history
     widgets/                 shared widgets (theme toggle, auth card/background, ...)
-test/unit, test/widget       [TODO] unit + widget tests
-integration_test/            [TODO] end-to-end tests
+test/
+  unit/                      model, repository, viewmodel, network and database tests
+  widget/                    login, game setup and shared widget tests
+integration_test/            solo game persistence and offline cached-question flows
 scripts/                     [TODO] adb auto-test script (PowerShell/bash) + README
 assets/                      images
 ```
 
-Folders marked `[TODO]` are empty placeholders (`.gitkeep`) for the remaining requirements.
+The automated ADB test script under `scripts/` remains to be implemented.
 
 ## Team conventions
 
