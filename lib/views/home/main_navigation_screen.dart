@@ -3,6 +3,7 @@ import 'package:quiz_arena/views/game/game_tab_screen.dart';
 import 'package:quiz_arena/views/home/home_screen.dart';
 import 'package:quiz_arena/views/leaderboard/leaderboard_screen.dart';
 import 'package:quiz_arena/views/results/results_screen.dart';
+import 'package:quiz_arena/views/widgets/screen_intro_dialog.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
@@ -14,6 +15,9 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int selectedIndex = 0;
   int previousIndex = 0;
+
+  // Tabs whose introduction popup has already appeared.
+  final Set<int> _introShown = {};
 
   final List<Widget> screens = const [
     HomeScreen(),
@@ -29,6 +33,33 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       previousIndex = selectedIndex;
       selectedIndex = index;
     });
+
+    // Leaderboard = 2, Results = 3. Introduce each on its first visit only.
+    if ((index == 2 || index == 3) && _introShown.add(index)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showScreenIntro(index);
+      });
+    }
+  }
+
+  void _showScreenIntro(int index) {
+    final isLeaderboard = index == 2;
+
+    showDialog<void>(
+      context: context,
+      builder: (_) => ScreenIntroDialog(
+        title: isLeaderboard
+            ? 'Welcome to Leaderboard!'
+            : 'Welcome to Your Results!',
+        description: isLeaderboard
+            ? 'Meet the top players, compare scores, and see who is leading '
+                  'the Quiz Arena. Keep playing to climb the rankings!'
+            : 'Here you can review your previous games, check your scores, '
+                  'and track your performance as you improve!',
+        screenIcon: isLeaderboard ? Icons.emoji_events : Icons.bar_chart,
+        accent: isLeaderboard ? Colors.amber : Colors.deepPurpleAccent,
+      ),
+    );
   }
 
   @override

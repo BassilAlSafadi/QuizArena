@@ -4,6 +4,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Generates the web client ID that Google sign-in needs. google-services.json is
+// not committed, so builds without it still work (without Google sign-in).
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.example.quiz_arena"
     compileSdk = 37
