@@ -60,4 +60,6 @@ EXPLANATIONS = {
     'ad76b61': 'Completes the missing screens and features for all requirements, with their '
                'tests, the final report and the demo video.',
     '6ef56e8': 'Merges the two test-report commits from GitHub into the completed project.',
+    '5e0d43d': 'Adds the demo video and repository links to the report and updates its commit '
+               'history.',
 }

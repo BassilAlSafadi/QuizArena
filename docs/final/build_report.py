@@ -5,7 +5,7 @@ Run:  python docs/final/build_report.py
 Screenshots come from docs/final/screenshots (app/ = emulator, vscode/ =
 the editor). Commit explanations come from commits.py, the test list from
 test_results.json and
-the version control activity from `git log origin/main`.
+the version control activity from `git log 5e0d43d`.
 """
 import json
 import subprocess
@@ -266,7 +266,7 @@ AUTHORS = {
 }
 LOG = [line.split('|', 3) for line in
        git('log', '--reverse', '--date=short', '--pretty=%h|%ad|%an|%s',
-           'origin/main').splitlines()]
+           '5e0d43d').splitlines()]
 COMMITS = [(h, d, AUTHORS.get(a, a), s) for h, d, a, s in LOG]
 missing = [h for h, *_ in COMMITS if h not in EXPLANATIONS]
 if missing:
@@ -895,11 +895,11 @@ for i, (d, n) in enumerate(sorted(per_day.items())):
 story += [chart, P('Commits per day (month-day, 2026)', caption), Spacer(1, 8)]
 story += [P('Commit ad76b61 holds the completion of the missing screens and features '
             'described in this report. It covers all requirements and was made from one '
-            'account, so it does not record who wrote each part. The table ends at the merge '
-            '6ef56e8; later commits only update this report.')]
+            'account, so it does not record who wrote each part. The table ends at commit '
+            '5e0d43d; MS1 is tagged on commit 158e430.')]
 story += [placeholder('Add the screenshot of the GitHub activity page, give the instructor '
-                      'access to the private repository, and create the tags MS1, MS2 and '
-                      'Final (there are no tags yet).')]
+                      'access to the private repository, and create the MS2 tag (the MS1 '
+                      'and Final tags exist).')]
 story += sub('11.1 What each commit did')
 story += table([['Date and hash', 'Author', 'Commit message', 'What the commit did']]
                + [[f'{d}<br/>{h}', a, safe(s), safe(EXPLANATIONS[h])] for h, d, a, s in COMMITS],
@@ -928,7 +928,7 @@ CONTRIBUTIONS = [
      'interceptors, the question sources, configuration and dependency wiring (eb394ae). '
      'Connected the Firebase project and security rules, added Google sign-in, fixed build '
      'errors, resolved merges, added the Milestone 1 report and merged the two pull '
-     'requests. The final commit ad76b61 and merge 6ef56e8 were also made from this '
+     'requests. Commits ad76b61, 6ef56e8 and 5e0d43d were also made from this '
      'account; ad76b61 covers all requirements.'),
     ('Omar Saher', 'Requirement 3: Database integration',
      'Encrypted database, DAOs, synchronisation',
