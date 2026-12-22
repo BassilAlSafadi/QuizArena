@@ -56,14 +56,49 @@ class MatchesDao {
   /// Player id used for games played without an account.
   static const guestId = 'guest';
 
+  /// Pass & Play guests of this device get ids like `pass:nora`. Their games are
+  /// listed in the history but never counted for the account.
+  static const passPrefix = 'pass:';
+
   /// Newest first. [playerId] null = every match on the device.
-  Future<List<MatchRecord>> history({String? playerId, int limit = 100}) async {
+  Future<List<MatchRecord>> history({
+    String? playerId,
+    int limit = 100,
+    bool includePassAndPlay = false,
+  }) async {
     final rows = await _db.db.query('matches',
-        where: playerId == null ? null : 'player_id = ?',
+        where: playerId == null
+            ? null
+            : includePassAndPlay
+                ? "player_id = ? OR player_id LIKE '$passPrefix%'"
+                : 'player_id = ?',
         whereArgs: playerId == null ? null : [playerId],
         orderBy: 'played_at DESC',
         limit: limit);
     return rows.map(MatchRecord.fromRow).toList();
+  }
+
+  /// When the player (or a Pass & Play game on this device) played.
+  Future<List<DateTime>> playDates(String playerId) async {
+    final matches = await history(
+        playerId: playerId, limit: 1000, includePassAndPlay: true);
+    return [for (final m in matches) m.playedAt];
+  }
+
+  /// Local ranking used when Firestore cannot be reached: total score per
+  /// player, or the best score of one week when [weekId] is given.
+  Future<List<({String name, int score, int games})>> ranking(
+      {String? weekId, int limit = 50}) async {
+    final rows = await _db.db.rawQuery('''
+      SELECT player_name AS name, ${weekId == null ? 'SUM' : 'MAX'}(score) AS score,
+             COUNT(*) AS games
+      FROM matches ${weekId == null ? '' : 'WHERE week_id = ?'}
+      GROUP BY player_name COLLATE NOCASE
+      ORDER BY score DESC LIMIT ?''', [if (weekId != null) weekId, limit]);
+    return [
+      for (final r in rows)
+        (name: r['name'] as String, score: r['score'] as int, games: r['games'] as int),
+    ];
   }
 
   Future<List<MatchAnswer>> answersOf(String matchId) async {

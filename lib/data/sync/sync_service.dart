@@ -7,7 +7,6 @@ import 'package:quiz_arena/data/local/database/pending_changes_dao.dart';
 import 'package:quiz_arena/data/local/database/pending_scores_dao.dart';
 import 'package:quiz_arena/data/remote/firebase_bootstrap.dart';
 import 'package:quiz_arena/data/remote/firestore_data_source.dart';
-import 'package:quiz_arena/data/repositories/leaderboard_repository.dart';
 import 'package:quiz_arena/data/repositories/sync_trigger.dart';
 
 /// Offline-first sync. Changes are written to SQLite first: profile updates in
@@ -18,19 +17,19 @@ import 'package:quiz_arena/data/repositories/sync_trigger.dart';
 /// an upload retried after a lost connection is never counted twice.
 class SyncService implements SyncTrigger {
   static const typeProfile = 'profile';
+  static const typeAttempt = 'attempt';
 
   final PendingChangesDao _queue;
   final PendingScoresDao _scores;
   final FirestoreDataSource? Function() _remote;
   final ConnectivityService _connectivity;
-  final LeaderboardRepository _leaderboard;
   final Uuid _uuid = const Uuid();
 
   final ValueNotifier<int> pendingCount = ValueNotifier(0);
   StreamSubscription<bool>? _sub;
   bool _running = false;
 
-  SyncService(this._queue, this._scores, this._remote, this._connectivity, this._leaderboard);
+  SyncService(this._queue, this._scores, this._remote, this._connectivity);
 
   /// Starts listening for connectivity changes and syncs once.
   Future<void> start() async {
@@ -51,6 +50,12 @@ class SyncService implements SyncTrigger {
 
   @override
   Future<void> requestSync() => _afterEnqueue();
+
+  /// A friend-challenge result that could not be uploaded right away.
+  Future<void> queueAttempt(Map<String, dynamic> attempt) async {
+    await _queue.enqueue(_uuid.v4(), typeAttempt, attempt);
+    await _afterEnqueue();
+  }
 
   Future<int> _total() async => await _queue.count() + await _scores.count();
 
@@ -93,7 +98,6 @@ class SyncService implements SyncTrigger {
         }
       }
       pendingCount.value = await _total();
-      await _leaderboard.refreshGlobal();
     } finally {
       _running = false;
     }
@@ -104,7 +108,14 @@ class SyncService implements SyncTrigger {
     switch (c.type) {
       case typeProfile:
         return remote.upsertProfile(
-            uid: p['uid'] as String, name: p['name'] as String, email: p['email'] as String);
+            uid: p['uid'] as String, name: p['name'] as String);
+      case typeAttempt:
+        // Returns false if an attempt already exists: the first one counts.
+        return remote.submitChallengeAttempt(
+            challengeId: p['challengeId'] as String,
+            uid: p['uid'] as String,
+            name: p['name'] as String,
+            score: p['score'] as int);
       default:
         throw StateError('Unknown change type ${c.type}');
     }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -22,9 +24,13 @@ class VoiceService {
     required List<String> options,
     required bool Function(int index) isHidden,
     required void Function(int index) onAnswer,
+    VoidCallback? onSpoken,
   }) async {
     await stop();
-    if (!enabled.value) return;
+    if (!enabled.value) {
+      onSpoken?.call();
+      return;
+    }
     final session = _session;
 
     const labels = ['A', 'B', 'C', 'D'];
@@ -32,7 +38,11 @@ class VoiceService {
     for (var i = 0; i < options.length; i++) {
       if (!isHidden(i)) text.write(' ${labels[i]}. ${options[i]}.');
     }
-    await _tts.speak(text.toString());
+    try {
+      await _tts.speak(text.toString());
+    } finally {
+      onSpoken?.call(); // the countdown starts after the question is read
+    }
     if (session != _session || !enabled.value) return;
 
     if (!_sttReady) {
@@ -54,6 +64,27 @@ class VoiceService {
         }
       },
     );
+  }
+
+  /// Listens for one spoken command. Returns null when nothing was heard or the
+  /// microphone is not available.
+  Future<String?> listenOnce() async {
+    await stop();
+    if (!_sttReady) _sttReady = await _stt.initialize(onError: (_) {});
+    if (!_sttReady) return null;
+    final heard = Completer<String?>();
+    await _stt.listen(
+      listenOptions: SpeechListenOptions(
+        listenFor: const Duration(seconds: 5),
+        pauseFor: const Duration(seconds: 3),
+      ),
+      onResult: (r) {
+        if (r.finalResult && !heard.isCompleted) {
+          heard.complete(r.recognizedWords);
+        }
+      },
+    );
+    return heard.future.timeout(const Duration(seconds: 7), onTimeout: () => null);
   }
 
   Future<void> stop() async {

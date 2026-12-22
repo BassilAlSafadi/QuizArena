@@ -11,7 +11,6 @@ import 'package:quiz_arena/data/local/database/categories_dao.dart';
 import 'package:quiz_arena/data/local/database/matches_dao.dart';
 import 'package:quiz_arena/data/local/database/pending_scores_dao.dart';
 import 'package:quiz_arena/data/local/app_storage.dart';
-import 'package:quiz_arena/data/local/leaderboard_store.dart';
 import 'package:quiz_arena/data/models/leaderboard_entry.dart';
 import 'package:quiz_arena/data/models/game_result.dart';
 import 'package:quiz_arena/data/models/match_record.dart';
@@ -117,6 +116,8 @@ class StubFirestoreDataSource implements FirestoreDataSource {
   List<LeaderboardEntry> weeklyEntries = [];
   DateTime? requestedWeek;
   String? createdBy;
+  String? sentTo;
+  int? creatorScore;
   String? publishedBy;
   String? submittedBy;
   List<QuizQuestion> challengeQuestions = [];
@@ -144,8 +145,13 @@ class StubFirestoreDataSource implements FirestoreDataSource {
     required String category,
     required String difficulty,
     required List<QuizQuestion> questions,
+    required String toUid,
+    required String toName,
+    required int creatorScore,
   }) async {
     createdBy = creatorUid;
+    sentTo = toUid;
+    this.creatorScore = creatorScore;
     challengeQuestions = questions;
     return 'challenge-1';
   }
@@ -491,51 +497,74 @@ void main() {
 
   group('LeaderboardRepository', () {
     late StubFirestoreDataSource remote;
-    late List<LeaderboardEntry> originalEntries;
 
     setUp(() {
       FirebaseBootstrap.ready = true;
       remote = StubFirestoreDataSource();
-      originalEntries = LeaderboardStore.entries.value;
     });
 
-    tearDown(() {
-      FirebaseBootstrap.ready = false;
-      LeaderboardStore.entries.value = originalEntries;
-    });
+    tearDown(() => FirebaseBootstrap.ready = false);
 
-    test('replaces local global scores when Firestore has entries', () async {
+    test('returns the global Firestore ranking', () async {
       remote.globalEntries = const [
         LeaderboardEntry(name: 'Nora', score: 500, games: 4),
       ];
-      final repository = LeaderboardRepository(() => remote);
+      final repository = LeaderboardRepository(() => remote, MatchesDao(db));
 
-      await repository.refreshGlobal();
+      final ranking = await repository.global();
 
-      expect(LeaderboardStore.entries.value, hasLength(1));
-      expect(LeaderboardStore.entries.value.single.name, 'Nora');
-      expect(LeaderboardStore.entries.value.single.score, 500);
+      expect(ranking.online, isTrue);
+      expect(ranking.entries.single.name, 'Nora');
+      expect(ranking.entries.single.score, 500);
     });
 
     test('returns weekly scores and forwards the requested date', () async {
       remote.weeklyEntries = const [LeaderboardEntry(name: 'Omar', score: 300)];
-      final repository = LeaderboardRepository(() => remote);
+      final repository = LeaderboardRepository(() => remote, MatchesDao(db));
 
-      final result = await repository.weekly();
+      final ranking = await repository.weekly(now: DateTime(2026, 12, 13));
 
-      expect(result.single.name, 'Omar');
-      expect(remote.requestedWeek, isNotNull);
+      expect(ranking.entries.single.name, 'Omar');
+      expect(remote.requestedWeek, DateTime(2026, 12, 13));
     });
 
-    test('does not replace local scores with an empty global result', () async {
-      LeaderboardStore.entries.value = const [
-        LeaderboardEntry(name: 'Local', score: 50),
-      ];
-      final repository = LeaderboardRepository(() => remote);
+    test('ranks the games on this device when offline', () async {
+      FirebaseBootstrap.ready = false;
+      final matches = MatchRepository(
+        MatchesDao(db),
+        StubAuthRepository(StubSyncTrigger(), null),
+        StubSyncTrigger(),
+      );
+      for (final (name, score) in [('Nora', 40), ('Omar', 70), ('Nora', 50)]) {
+        await matches.saveGame(
+          GameResult(
+            mode: 'Solo',
+            category: 'Science',
+            difficulty: 'Easy',
+            score: score,
+            correct: 1,
+            total: 5,
+            date: DateTime(2026, 12, 13),
+          ),
+          name,
+          const [],
+        );
+      }
+      final repository = LeaderboardRepository(() => remote, MatchesDao(db));
 
-      await repository.refreshGlobal();
+      final global = await repository.global();
+      final weekly = await repository.weekly(now: DateTime(2026, 12, 13));
 
-      expect(LeaderboardStore.entries.value.single.name, 'Local');
+      expect(global.online, isFalse);
+      // Total score for the global board, best game for the weekly one.
+      expect(
+        [for (final e in global.entries) '${e.name}:${e.score}'],
+        ['Nora:90', 'Omar:70'],
+      );
+      expect(
+        [for (final e in weekly.entries) '${e.name}:${e.score}'],
+        ['Omar:70', 'Nora:50'],
+      );
     });
   });
 
@@ -567,10 +596,15 @@ void main() {
           category: 'Science',
           difficulty: 'Medium',
           questions: [questionA],
+          toUid: 'player-2',
+          toName: 'Omar',
+          creatorScore: 40,
         );
 
         expect(id, 'challenge-1');
         expect(remote.createdBy, 'player-1');
+        expect(remote.sentTo, 'player-2');
+        expect(remote.creatorScore, 40);
         expect(remote.challengeQuestions.single.question, 'Question A');
       },
     );
@@ -624,6 +658,9 @@ void main() {
           category: 'Science',
           difficulty: 'Easy',
           questions: [questionA],
+          toUid: 'player-2',
+          toName: 'Omar',
+          creatorScore: 0,
         ),
         throwsA(isA<AuthFailure>()),
       );
@@ -631,6 +668,46 @@ void main() {
   });
 
   group('AuthRepository local fallback', () {
+    test('rejects a nickname another account already uses', () async {
+      SharedPreferences.setMockInitialValues({});
+      await AppStorage.init();
+      FirebaseBootstrap.ready = false;
+      final repository = AuthRepository(StubSyncTrigger());
+      await repository.register('Nora', 'nora@example.com', 'Password1!');
+
+      expect(
+        await repository.register('NORA', 'other@example.com', 'Password1!'),
+        'This nickname is already taken',
+      );
+      await repository.register('Omar', 'omar@example.com', 'Password1!');
+      await repository.login('omar@example.com', 'Password1!');
+      expect(
+        await repository.changeNickname('nora'),
+        'This nickname is already taken',
+      );
+      expect(
+        await repository.changeNickname('ab'),
+        'Nickname must be at least 3 characters',
+      );
+      expect(await repository.changeNickname('Omar K'), isNull);
+      expect(AppStorage.playerName, 'Omar K');
+    });
+
+    test('a guest session survives a restart and can be left', () async {
+      SharedPreferences.setMockInitialValues({});
+      await AppStorage.init();
+      FirebaseBootstrap.ready = false;
+      final repository = AuthRepository(StubSyncTrigger());
+
+      await repository.continueAsGuest();
+      await AppStorage.init(); // as after an app restart
+
+      expect(AppStorage.isGuest, isTrue);
+      expect(AppStorage.hasSession, isTrue);
+      await repository.logout();
+      expect(AppStorage.hasSession, isFalse);
+    });
+
     test(
       'registers, authenticates and clears the local user session',
       () async {
@@ -656,6 +733,7 @@ void main() {
           isNull,
         );
         expect(AppStorage.currentEmail, 'nora@example.com');
+        expect(AppStorage.playerName, 'Nora');
 
         await repository.logout();
 

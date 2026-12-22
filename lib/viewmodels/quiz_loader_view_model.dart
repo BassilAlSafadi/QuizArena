@@ -15,13 +15,19 @@ class QuizLoaderViewModel extends ChangeNotifier {
     required String category,
     required String difficulty,
     required int count,
-  }) async {
+  }) => _run(() => _repository.getQuestions(
+      category: category, difficulty: difficulty, count: count));
+
+  /// Today's fixed set.
+  Future<QuizSet?> loadDaily() =>
+      _run(() => _repository.getDailyQuestions(DateTime.now()));
+
+  Future<QuizSet?> _run(Future<QuizSet> Function() fetch) async {
     isLoading = true;
     error = null;
     notifyListeners();
     try {
-      return await _repository.getQuestions(
-          category: category, difficulty: difficulty, count: count);
+      return await fetch();
     } on AppException catch (e) {
       error = e.message;
       return null;

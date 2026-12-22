@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:quiz_arena/core/theme/app_colors.dart';
+import 'package:quiz_arena/core/theme/app_spacing.dart';
 
 /// Animated introduction popup with a waving character, shown the first time
 /// a screen is visited. The whole dialog slides up, scales and fades in.
@@ -18,7 +20,7 @@ class ScreenIntroDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = context.scheme;
 
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: 1),
@@ -37,13 +39,13 @@ class ScreenIntroDialog extends StatelessWidget {
         );
       },
       child: Dialog(
-        backgroundColor: Colors.transparent,
+        backgroundColor: scheme.surface.withValues(alpha: 0),
         elevation: 0,
         child: Container(
-          padding: const EdgeInsets.all(25),
+          padding: const EdgeInsets.all(AppSpacing.xl),
           decoration: BoxDecoration(
             color: scheme.surface,
-            borderRadius: BorderRadius.circular(25),
+            borderRadius: BorderRadius.circular(AppSpacing.radiusL),
             border: Border.all(
               color: accent.withValues(alpha: 0.5),
               width: 1.5,
@@ -66,21 +68,13 @@ class ScreenIntroDialog extends StatelessWidget {
                 Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.bold,
-                    color: scheme.onSurface,
-                  ),
+                  style: context.text.titleLarge,
                 ),
                 const SizedBox(height: 12),
                 Text(
                   description,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.6,
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  style: context.text.bodyMedium?.copyWith(height: 1.6),
                 ),
                 const SizedBox(height: 22),
                 Container(
@@ -94,23 +88,9 @@ class ScreenIntroDialog extends StatelessWidget {
                 const SizedBox(height: 22),
                 SizedBox(
                   width: double.infinity,
-                  height: 48,
                   child: ElevatedButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: accent,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                    ),
-                    child: const Text(
-                      'LET\'S GO!',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                      ),
-                    ),
+                    child: const Text('LET\'S GO!'),
                   ),
                 ),
               ],
@@ -159,10 +139,10 @@ class _WavingCharacter extends StatelessWidget {
               builder: (context, scale, child) {
                 return Transform.scale(scale: scale, child: child);
               },
-              child: const Icon(
+              child: Icon(
                 Icons.waving_hand_rounded,
-                color: Colors.orange,
-                size: 35,
+                color: context.colors.warning,
+                size: AppSpacing.xxl,
               ),
             ),
           ),

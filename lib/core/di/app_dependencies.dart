@@ -21,8 +21,8 @@ import 'package:quiz_arena/data/repositories/challenge_repository.dart';
 import 'package:quiz_arena/data/repositories/leaderboard_repository.dart';
 import 'package:quiz_arena/data/repositories/question_repository.dart';
 import 'package:quiz_arena/data/repositories/match_repository.dart';
+import 'package:quiz_arena/data/repositories/pack_repository.dart';
 import 'package:quiz_arena/data/sync/sync_service.dart';
-import 'package:quiz_arena/viewmodels/match_history_view_model.dart';
 
 /// Wires the layers together once at start-up and exposes them with Provider.
 class AppDependencies {
@@ -33,7 +33,7 @@ class AppDependencies {
   final CategoryRepository categories;
   final QuestionRepository questions;
   final MatchRepository matches;
-  final QuestionPacksDao packs;
+  final PackRepository packs;
   final LeaderboardRepository leaderboard;
   final ChallengeRepository challenges;
 
@@ -56,11 +56,15 @@ class AppDependencies {
     final questions = QuestionRepository(
         GeminiApi(dio, config), trivia, categories, cache,
         store: CachedQuestionsDao(database, categoriesTable));
-    final leaderboard = LeaderboardRepository(remote);
-    final sync = SyncService(queue, PendingScoresDao(database), remote, ConnectivityService(), leaderboard);
-    final auth = AuthRepository(sync);
+    final matchesTable = MatchesDao(database);
+    final leaderboard = LeaderboardRepository(remote, matchesTable);
+    final sync = SyncService(queue, PendingScoresDao(database), remote, ConnectivityService());
+    final auth = AuthRepository(sync, remote: remote);
+    final challenges =
+        ChallengeRepository(remote, auth, queueAttempt: sync.queueAttempt);
     return AppDependencies._(config, dio, sync, auth, categories, questions,
-        MatchRepository(MatchesDao(database), auth, sync), QuestionPacksDao(database), leaderboard, ChallengeRepository(remote, auth));
+        MatchRepository(matchesTable, auth, sync),
+        PackRepository(QuestionPacksDao(database), challenges), leaderboard, challenges);
   }
 
   List<SingleChildWidget> get providers => [
@@ -69,9 +73,7 @@ class AppDependencies {
         Provider<CategoryRepository>.value(value: categories),
         Provider<QuestionRepository>.value(value: questions),
         Provider<MatchRepository>.value(value: matches),
-        Provider<QuestionPacksDao>.value(value: packs),
-        ChangeNotifierProvider<MatchHistoryViewModel>(
-            create: (_) => MatchHistoryViewModel(matches)),
+        Provider<PackRepository>.value(value: packs),
         Provider<LeaderboardRepository>.value(value: leaderboard),
         Provider<ChallengeRepository>.value(value: challenges),
         Provider<SyncService>.value(value: sync),

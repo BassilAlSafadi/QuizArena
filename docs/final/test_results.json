@@ -1,0 +1,581 @@
+{
+ "date": "22 December 2026",
+ "flutter": "3.50.3",
+ "tests": [
+  {
+   "file": "test/unit/database_test.dart",
+   "name": "schema has every table of Requirement 3",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/database_test.dart",
+   "name": "schema foreign keys are enforced",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/database_test.dart",
+   "name": "schema upgrading a version 1 file adds the new tables and keeps old data",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/database_test.dart",
+   "name": "match saving and conflicts match, answers and upload row are saved together",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/database_test.dart",
+   "name": "match saving and conflicts a retried save with the same id is counted once",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/database_test.dart",
+   "name": "match saving and conflicts only the first attempt of a challenge counts",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/database_test.dart",
+   "name": "match saving and conflicts another player can play the same challenge",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/database_test.dart",
+   "name": "match saving and conflicts best weekly score is the maximum of that week only",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/database_test.dart",
+   "name": "match saving and conflicts completing an upload removes the queue row and marks the match synced",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/database_test.dart",
+   "name": "match saving and conflicts a failing upload is retried a limited number of times",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/database_test.dart",
+   "name": "match saving and conflicts deleting a match removes its answers and queue row (cascade)",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/database_test.dart",
+   "name": "match saving and conflicts stats summarise the history of one player",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/database_test.dart",
+   "name": "offline question rotation no question repeats until the whole category was used",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/database_test.dart",
+   "name": "offline question rotation after a full cycle a new cycle starts without a repeat inside a batch",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/database_test.dart",
+   "name": "offline question rotation returns what exists when the cache is smaller than the request",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/database_test.dart",
+   "name": "offline question rotation the same question is stored once and batches rise in difficulty",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/database_test.dart",
+   "name": "offline question rotation categories are kept apart",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/database_test.dart",
+   "name": "players, categories and packs nickname uniqueness check ignores case and the player itself",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/database_test.dart",
+   "name": "players, categories and packs a pack keeps its questions in order and cascades on delete",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/game_logic_test.dart",
+   "name": "Scoring a wrong answer scores nothing",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/game_logic_test.dart",
+   "name": "Scoring faster answers earn a bigger time bonus",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/game_logic_test.dart",
+   "name": "Scoring consecutive correct answers add a capped streak bonus",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/game_logic_test.dart",
+   "name": "50/50 lifeline removes exactly two wrong options",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/game_logic_test.dart",
+   "name": "50/50 lifeline can be used once per player and blocks the removed options",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/game_logic_test.dart",
+   "name": "Game states goes from setup to playing to finished",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/game_logic_test.dart",
+   "name": "Game states running out of time counts as a wrong answer",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/game_logic_test.dart",
+   "name": "Game states skip moves on once and keeps the streak",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/game_logic_test.dart",
+   "name": "Game states pass and play gives the players turns and separate scores",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/game_logic_test.dart",
+   "name": "Day streak counts consecutive days ending today",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/game_logic_test.dart",
+   "name": "Day streak a streak from yesterday is still alive",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/game_logic_test.dart",
+   "name": "Day streak a missed day ends it",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/game_logic_test.dart",
+   "name": "Challenge result comparison the higher score wins",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/game_logic_test.dart",
+   "name": "Challenge result comparison is seen from both sides of a challenge",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/game_logic_test.dart",
+   "name": "Voice commands finds the command in a spoken sentence",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/game_logic_test.dart",
+   "name": "Voice commands ignores speech that is not a command",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/models_test.dart",
+   "name": "QuizQuestion model serializes and deserializes valid JSON",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/models_test.dart",
+   "name": "QuizQuestion model rejects missing fields, duplicate options and invalid answers",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/models_test.dart",
+   "name": "QuizQuestion model option reordering keeps the correct answer",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/models_test.dart",
+   "name": "API question parsers decodes Gemini JSON, validates questions and sorts difficulty",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/models_test.dart",
+   "name": "API question parsers decodes Open Trivia url3986 fields and creates four options",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/models_test.dart",
+   "name": "API question parsers rejects malformed API payloads",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/models_test.dart",
+   "name": "API question parsers extracts Gemini text and reports blocked responses",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/models_test.dart",
+   "name": "Other data models TriviaCategory JSON round trip",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/models_test.dart",
+   "name": "Other data models LeaderboardEntry JSON round trip uses default games",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/models_test.dart",
+   "name": "Other data models GameResult JSON round trip and accuracy",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/models_test.dart",
+   "name": "Other data models MatchAnswer database row round trip preserves null answers",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/models_test.dart",
+   "name": "Other data models MatchRecord database row round trip",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/models_test.dart",
+   "name": "Other data models QuizSet preserves questions and source",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/models_test.dart",
+   "name": "Other data models DifficultyPlan maps levels and trivia buckets",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/network_test.dart",
+   "name": "header interceptor adds the Gemini API key header",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/network_test.dart",
+   "name": "header interceptor missing key -> ApiAuthException without calling the network",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/network_test.dart",
+   "name": "token interceptor requests a session token and adds it to question requests",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/network_test.dart",
+   "name": "token interceptor recovers when the token is missing (response_code 3)",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/network_test.dart",
+   "name": "token interceptor resets the token when it is used up (response_code 4)",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/network_test.dart",
+   "name": "token interceptor other response codes become TriviaApiException",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/network_test.dart",
+   "name": "token interceptor kUseTriviaToken constant is stable",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/network_test.dart",
+   "name": "retry + error mapping retries 500 then succeeds",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/network_test.dart",
+   "name": "retry + error mapping retries timeouts then maps to ApiTimeoutException",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/network_test.dart",
+   "name": "retry + error mapping 429 -> RateLimitException, 403 -> ApiAuthException (no retry on 403)",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/network_test.dart",
+   "name": "retry + error mapping connection error -> NetworkException",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/question_logic_test.dart",
+   "name": "DifficultyPlan never decreases and stays inside the range for every setting",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/question_logic_test.dart",
+   "name": "QuizPrompt states 4 options, one correct answer and rising difficulty",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/question_logic_test.dart",
+   "name": "QuestionParser parses, strips code fences, and sorts by difficulty",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/question_logic_test.dart",
+   "name": "QuestionParser rejects questions without exactly 4 distinct options",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/question_logic_test.dart",
+   "name": "QuestionParser rejects bad correct index, bad JSON and too few questions",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/question_logic_test.dart",
+   "name": "QuestionParser geminiText reports a blocked prompt",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/question_logic_test.dart",
+   "name": "withOptionOrder keeps the correct answer",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/question_logic_test.dart",
+   "name": "weekId follows ISO-8601",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/repositories_test.dart",
+   "name": "CategoryRepository fetches categories, caches them locally and resolves category ids",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/repositories_test.dart",
+   "name": "CategoryRepository uses the saved category cache when the API is unavailable",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/repositories_test.dart",
+   "name": "CategoryRepository uses built-in categories when both API and cache are unavailable",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/repositories_test.dart",
+   "name": "QuestionRepository returns Gemini questions and persists them for offline play",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/repositories_test.dart",
+   "name": "QuestionRepository falls back to Open Trivia when Gemini fails",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/repositories_test.dart",
+   "name": "QuestionRepository uses the local question bank without calling trivia while offline",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/repositories_test.dart",
+   "name": "QuestionRepository throws the last API error if no cached questions are available",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/repositories_test.dart",
+   "name": "MatchRepository saves an authenticated match, queues it, and requests sync",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/repositories_test.dart",
+   "name": "MatchRepository guest matches stay local and duplicate saves do not re-sync",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/repositories_test.dart",
+   "name": "LeaderboardRepository returns the global Firestore ranking",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/repositories_test.dart",
+   "name": "LeaderboardRepository returns weekly scores and forwards the requested date",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/repositories_test.dart",
+   "name": "LeaderboardRepository ranks the games on this device when offline",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/repositories_test.dart",
+   "name": "ChallengeRepository creates a challenge with the signed-in user and question set",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/repositories_test.dart",
+   "name": "ChallengeRepository loads exact challenge questions and submits the first attempt",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/repositories_test.dart",
+   "name": "ChallengeRepository reports missing challenge and publishes/loads shared packs",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/repositories_test.dart",
+   "name": "ChallengeRepository requires an authenticated Firebase account",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/repositories_test.dart",
+   "name": "AuthRepository local fallback rejects a nickname another account already uses",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/repositories_test.dart",
+   "name": "AuthRepository local fallback a guest session survives a restart and can be left",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/repositories_test.dart",
+   "name": "AuthRepository local fallback registers, authenticates and clears the local user session",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/viewmodels_test.dart",
+   "name": "QuizLoaderViewModel passes requested settings to repository and publishes loaded quiz",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/viewmodels_test.dart",
+   "name": "QuizLoaderViewModel converts an app exception to an error and clears loading state",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/viewmodels_test.dart",
+   "name": "QuizLoaderViewModel clears a previous error when starting another load",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/viewmodels_test.dart",
+   "name": "QuizLoaderViewModel propagates unexpected errors and still clears loading state",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/viewmodels_test.dart",
+   "name": "MatchHistoryViewModel loads match history and stats while notifying on start and finish",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/viewmodels_test.dart",
+   "name": "MatchHistoryViewModel forwards answer lookup to the repository",
+   "result": "Passed"
+  },
+  {
+   "file": "test/unit/viewmodels_test.dart",
+   "name": "MatchHistoryViewModel clears loading and propagates repository failures",
+   "result": "Passed"
+  },
+  {
+   "file": "test/validators_test.dart",
+   "name": "nickname length",
+   "result": "Passed"
+  },
+  {
+   "file": "test/validators_test.dart",
+   "name": "question count 5-50",
+   "result": "Passed"
+  },
+  {
+   "file": "test/validators_test.dart",
+   "name": "pass and play names",
+   "result": "Passed"
+  },
+  {
+   "file": "test/validators_test.dart",
+   "name": "custom question",
+   "result": "Passed"
+  },
+  {
+   "file": "test/voice_answer_parser_test.dart",
+   "name": "letters",
+   "result": "Passed"
+  },
+  {
+   "file": "test/voice_answer_parser_test.dart",
+   "name": "answer text",
+   "result": "Passed"
+  },
+  {
+   "file": "test/voice_answer_parser_test.dart",
+   "name": "no match",
+   "result": "Passed"
+  },
+  {
+   "file": "test/widget/app_widgets_test.dart",
+   "name": "LoginScreen shows a validation message without calling authentication",
+   "result": "Passed"
+  },
+  {
+   "file": "test/widget/app_widgets_test.dart",
+   "name": "LoginScreen submits validly formatted credentials and shows auth errors",
+   "result": "Passed"
+  },
+  {
+   "file": "test/widget/app_widgets_test.dart",
+   "name": "GameSetupScreen rejects empty pass-and-play player names",
+   "result": "Passed"
+  },
+  {
+   "file": "test/widget/app_widgets_test.dart",
+   "name": "GameSetupScreen allows adding players up to four",
+   "result": "Passed"
+  },
+  {
+   "file": "test/widget/app_widgets_test.dart",
+   "name": "GameSetupScreen passes selected setup and player names to the game screen",
+   "result": "Passed"
+  },
+  {
+   "file": "test/widget/app_widgets_test.dart",
+   "name": "Shared widgets theme toggle switches between dark and light mode",
+   "result": "Passed"
+  },
+  {
+   "file": "test/widget/app_widgets_test.dart",
+   "name": "Shared widgets password hint updates rule indicators",
+   "result": "Passed"
+  },
+  {
+   "file": "test/widget/layout_and_start_test.dart",
+   "name": "Question screen layout lists the options in one column on a phone",
+   "result": "Passed"
+  },
+  {
+   "file": "test/widget/layout_and_start_test.dart",
+   "name": "Question screen layout shows a 2x2 grid on a tablet",
+   "result": "Passed"
+  },
+  {
+   "file": "test/widget/layout_and_start_test.dart",
+   "name": "Question screen layout shows a 2x2 grid on landscape",
+   "result": "Passed"
+  },
+  {
+   "file": "test/widget/layout_and_start_test.dart",
+   "name": "Question screen layout keeps the countdown when the phone is rotated",
+   "result": "Passed"
+  },
+  {
+   "file": "test/widget/layout_and_start_test.dart",
+   "name": "Start-up shows the splash screen with the saved theme",
+   "result": "Passed"
+  },
+  {
+   "file": "test/widget/layout_and_start_test.dart",
+   "name": "Start-up saves a theme change for the next start",
+   "result": "Passed"
+  },
+  {
+   "file": "test/widget/layout_and_start_test.dart",
+   "name": "Start-up offers guest mode and password recovery",
+   "result": "Passed"
+  }
+ ]
+}

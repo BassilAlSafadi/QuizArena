@@ -15,16 +15,20 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:quiz_arena/core/game/quiz_setup.dart';
+import 'package:quiz_arena/core/services/notification_service.dart';
+import 'package:quiz_arena/core/services/voice_service.dart';
 import 'package:quiz_arena/core/theme/app_theme.dart';
 import 'package:quiz_arena/core/theme/theme_notifier.dart';
-import 'package:quiz_arena/data/local/leaderboard_store.dart';
-import 'package:quiz_arena/data/local/results_store.dart';
-import 'package:quiz_arena/data/models/game_result.dart';
+import 'package:quiz_arena/data/local/app_storage.dart';
 import 'package:quiz_arena/data/models/leaderboard_entry.dart';
+import 'package:quiz_arena/data/models/match_record.dart';
 import 'package:quiz_arena/data/models/quiz_question.dart';
 import 'package:quiz_arena/data/models/trivia_category.dart';
 import 'package:quiz_arena/data/repositories/auth_repository.dart';
 import 'package:quiz_arena/data/repositories/category_repository.dart';
+import 'package:quiz_arena/data/repositories/challenge_repository.dart';
+import 'package:quiz_arena/data/repositories/leaderboard_repository.dart';
 import 'package:quiz_arena/data/repositories/match_repository.dart';
 import 'package:quiz_arena/data/repositories/question_repository.dart';
 import 'package:quiz_arena/views/auth/login_screen.dart';
@@ -60,9 +64,72 @@ class _FakeAuth implements AuthRepository {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
+/// Sample data shown by the leaderboard and results screenshots.
+var _entries = const <LeaderboardEntry>[];
+var _records = const <MatchRecord>[];
+
 class _FakeMatches implements MatchRepository {
   @override
+  final ValueNotifier<int> changes = ValueNotifier(0);
+
+  @override
+  Future<List<MatchRecord>> history({int limit = 100}) async => _records;
+
+  @override
+  Future<Map<String, num>> stats() async => {
+        'games': _records.length,
+        'score': _records.fold(0, (sum, m) => sum + m.score),
+        'accuracy': _records.isEmpty
+            ? 0.0
+            : _records.fold(0.0, (sum, m) => sum + m.accuracy) / _records.length,
+      };
+
+  @override
+  Future<int> streak(DateTime now) async => _records.length;
+
+  @override
+  Future<bool> playedDailyChallenge(DateTime now) async => false;
+
+  @override
   dynamic noSuchMethod(Invocation i) => Completer<Never>().future;
+}
+
+class _FakeLeaderboard implements LeaderboardRepository {
+  @override
+  Future<Ranking> global() async => Ranking(_entries, online: true);
+
+  @override
+  Future<Ranking> weekly({DateTime? now}) async => Ranking(_entries, online: true);
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _FakeChallenges implements ChallengeRepository {
+  @override
+  bool get isAvailable => false;
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _FakeNotifications implements NotificationService {
+  @override
+  final ValueNotifier<String?> tapped = ValueNotifier(null);
+
+  @override
+  dynamic noSuchMethod(Invocation i) => Completer<Never>().future;
+}
+
+class _FakeVoice implements VoiceService {
+  @override
+  final ValueNotifier<bool> enabled = ValueNotifier(false);
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
 const _questions = [
@@ -133,6 +200,10 @@ Widget _app(Widget home, ThemeMode mode) {
       Provider<QuestionRepository>.value(value: _FakeQuestions()),
       Provider<AuthRepository>.value(value: _FakeAuth()),
       Provider<MatchRepository>.value(value: _FakeMatches()),
+      Provider<LeaderboardRepository>.value(value: _FakeLeaderboard()),
+      Provider<ChallengeRepository>.value(value: _FakeChallenges()),
+      Provider<NotificationService>.value(value: _FakeNotifications()),
+      Provider<VoiceService>.value(value: _FakeVoice()),
     ],
     child: RepaintBoundary(
       key: _boundary,
@@ -184,30 +255,45 @@ Future<void> _tapTab(WidgetTester t, String label) async {
   await _settle(t, 1500);
 }
 
+MatchRecord _record(String mode, String category, String difficulty,
+        int score, int correct, DateTime date) =>
+    MatchRecord(
+      id: '$mode-$date',
+      playerId: null,
+      playerName: 'Basil',
+      mode: mode,
+      category: category,
+      difficulty: difficulty,
+      score: score,
+      correct: correct,
+      total: 10,
+      weekId: '2026-W49',
+      playedAt: date,
+    );
+
 void _seedData() {
-  LeaderboardStore.currentPlayer = 'Basil';
-  LeaderboardStore.entries.value = const [
+  AppStorage.playerName = 'Basil';
+  _entries = const [
     LeaderboardEntry(name: 'Omar', score: 340, games: 6),
     LeaderboardEntry(name: 'Basil', score: 290, games: 5),
     LeaderboardEntry(name: 'Seif', score: 250, games: 4),
     LeaderboardEntry(name: 'Mariam', score: 180, games: 3),
     LeaderboardEntry(name: 'Youssef', score: 120, games: 2),
   ];
-  ResultsStore.results.value = [
-    GameResult(mode: 'Solo', category: 'Science & Nature', difficulty: 'Medium',
-        score: 80, correct: 8, total: 10, date: DateTime(2026, 12, 6, 18, 30)),
-    GameResult(mode: 'Pass & Play', category: 'History', difficulty: 'Hard',
-        score: 60, correct: 6, total: 10, date: DateTime(2026, 12, 5, 21, 10)),
-    GameResult(mode: 'Daily Challenge', category: 'General Knowledge',
-        difficulty: 'Easy', score: 90, correct: 9, total: 10,
-        date: DateTime(2026, 12, 4, 9, 45)),
+  _records = [
+    _record('Solo', 'Science & Nature', 'Medium', 80, 8,
+        DateTime(2026, 12, 6, 18, 30)),
+    _record('Pass & Play', 'History', 'Hard', 60, 6,
+        DateTime(2026, 12, 5, 21, 10)),
+    _record('Daily Challenge', 'General Knowledge', 'Easy', 90, 9,
+        DateTime(2026, 12, 4, 9, 45)),
   ];
 }
 
 void _clearData() {
-  LeaderboardStore.currentPlayer = 'Basil';
-  LeaderboardStore.entries.value = const [];
-  ResultsStore.results.value = const [];
+  AppStorage.playerName = 'Basil';
+  _entries = const [];
+  _records = const [];
 }
 
 final _shots = <_Shot>[
@@ -235,16 +321,19 @@ final _shots = <_Shot>[
         questionCount: 10,
       )),
   _Shot('09_question', () => const QuestionScreen(
-        questions: _questions, category: 'Science & Nature'),
+        questions: _questions,
+        setup: QuizSetup(category: 'Science & Nature')),
       settleMs: 3000),
   _Shot('10_question_answered', () => const QuestionScreen(
-        questions: _questions, category: 'Science & Nature'),
+        questions: _questions,
+        setup: QuizSetup(category: 'Science & Nature')),
       settleMs: 1000, prepare: (t) async {
     await t.tap(find.text('Mars'));
     await t.pump(const Duration(milliseconds: 400));
   }),
   _Shot('11_question_result', () => const QuestionScreen(
-        questions: _questions, category: 'Science & Nature'),
+        questions: _questions,
+        setup: QuizSetup(category: 'Science & Nature')),
       settleMs: 500, prepare: (t) async {
     await t.tap(find.text('Mars'));
     await _settle(t, 1500);

@@ -7,25 +7,12 @@ class GoogleSignInButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return SizedBox(
       width: double.infinity,
-      height: 50,
       child: OutlinedButton.icon(
         onPressed: onPressed,
-        icon: const Text(
-          'G',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-        ),
-        label: const Text(
-          'Continue with Google',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-        ),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: scheme.onSurface,
-          side: BorderSide(color: scheme.outline),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
+        icon: Text('G', style: Theme.of(context).textTheme.titleLarge),
+        label: const Text('Continue with Google'),
       ),
     );
   }

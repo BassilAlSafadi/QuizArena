@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:quiz_arena/data/repositories/auth_repository.dart';
+import 'package:quiz_arena/core/theme/app_colors.dart';
+import 'package:quiz_arena/core/theme/app_spacing.dart';
 import 'package:quiz_arena/core/utils/validators.dart';
 import 'package:quiz_arena/views/widgets/auth_background.dart';
 import 'package:quiz_arena/views/home/main_navigation_screen.dart';
@@ -115,7 +117,7 @@ class _SignupScreenState extends State<SignupScreen> {
     return AuthBackground(
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(25, 55, 25, 25),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.xxl, AppSpacing.xl, AppSpacing.xl),
           child: AuthCard(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -132,39 +134,29 @@ class _SignupScreenState extends State<SignupScreen> {
                     );
                   },
                 ),
-                const SizedBox(height: 15),
-                Text(
-                  'Create Account',
-                  style: TextStyle(
-                    fontSize: 27,
-                    fontWeight: FontWeight.bold,
-                    color: scheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 25),
+                const SizedBox(height: AppSpacing.m),
+                Text('Create Account', style: context.text.headlineMedium),
+                const SizedBox(height: AppSpacing.xl),
                 TextField(
                   controller: nameController,
-                  style: TextStyle(color: scheme.onSurface),
                   decoration: const InputDecoration(
-                    hintText: 'Full Name',
+                    hintText: 'Nickname (3-15 characters)',
                     prefixIcon: Icon(Icons.person_outline),
                   ),
                 ),
-                const SizedBox(height: 15),
+                const SizedBox(height: AppSpacing.m),
                 TextField(
                   controller: emailController,
                   keyboardType: TextInputType.emailAddress,
-                  style: TextStyle(color: scheme.onSurface),
                   decoration: const InputDecoration(
                     hintText: 'Email',
                     prefixIcon: Icon(Icons.email_outlined),
                   ),
                 ),
-                const SizedBox(height: 15),
+                const SizedBox(height: AppSpacing.m),
                 TextField(
                   controller: passwordController,
                   obscureText: hidePassword,
-                  style: TextStyle(color: scheme.onSurface),
                   decoration: InputDecoration(
                     hintText: 'Password',
                     prefixIcon: const Icon(Icons.lock_outline),
@@ -178,13 +170,12 @@ class _SignupScreenState extends State<SignupScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.xs),
                 PasswordRulesHint(password: passwordController.text),
-                const SizedBox(height: 15),
+                const SizedBox(height: AppSpacing.m),
                 TextField(
                   controller: confirmPasswordController,
                   obscureText: hideConfirmPassword,
-                  style: TextStyle(color: scheme.onSurface),
                   decoration: InputDecoration(
                     hintText: 'Confirm Password',
                     prefixIcon: const Icon(Icons.lock_reset),
@@ -202,31 +193,18 @@ class _SignupScreenState extends State<SignupScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 25),
+                const SizedBox(height: AppSpacing.xl),
                 SizedBox(
                   width: double.infinity,
                   height: 50,
                   child: ElevatedButton(
                     onPressed: signup,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: scheme.primary,
-                      foregroundColor: scheme.onPrimary,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: const Text(
-                      'SIGN UP',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    child: const Text('SIGN UP'),
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: AppSpacing.s),
                 GoogleSignInButton(onPressed: googleSignIn),
-                const SizedBox(height: 15),
+                const SizedBox(height: AppSpacing.m),
                 TextButton(
                   onPressed: () => Navigator.pop(context),
                   child: const Text('Already have an account? Login'),

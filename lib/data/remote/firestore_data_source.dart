@@ -18,12 +18,26 @@ class FirestoreDataSource {
 
   // ---------- profiles ----------
 
-  Future<void> upsertProfile({required String uid, required String name, required String email}) =>
+  /// Profiles are readable by every signed-in player, so they hold no email.
+  Future<void> upsertProfile({required String uid, required String name}) =>
       _db.collection('players').doc(uid).set({
         'nickname': name,
-        'email': email,
+        'nicknameLower': name.toLowerCase(),
+        'email': FieldValue.delete(), // removes the field older versions wrote
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+
+  /// The player using this nickname (case-insensitive), or null.
+  Future<({String uid, String nickname})?> findPlayerByNickname(String nickname) async {
+    final snap = await _db
+        .collection('players')
+        .where('nicknameLower', isEqualTo: nickname.trim().toLowerCase())
+        .limit(1)
+        .get();
+    if (snap.docs.isEmpty) return null;
+    final d = snap.docs.first;
+    return (uid: d.id, nickname: (d.data()['nickname'] ?? nickname).toString());
+  }
 
   // ---------- scores / leaderboards ----------
 
@@ -114,11 +128,17 @@ class FirestoreDataSource {
     required String category,
     required String difficulty,
     required List<QuizQuestion> questions,
+    required String toUid,
+    required String toName,
+    required int creatorScore,
   }) async {
     final ref = _db.collection('challenges').doc();
     await ref.set({
       'creatorUid': creatorUid,
       'creatorName': creatorName,
+      'toUid': toUid,
+      'toName': toName,
+      'creatorScore': creatorScore,
       'category': category,
       'difficulty': difficulty,
       'questions': questions.map((q) => q.toJson()).toList(),
@@ -130,6 +150,37 @@ class FirestoreDataSource {
   Future<Map<String, dynamic>?> fetchChallenge(String id) async {
     final doc = await _db.collection('challenges').doc(id).get();
     return doc.data();
+  }
+
+  /// Challenges this player created ([sent]) or was invited to, newest first.
+  Future<List<Map<String, dynamic>>> fetchChallenges(String uid, {required bool sent}) async {
+    final snap = await _db
+        .collection('challenges')
+        .where(sent ? 'creatorUid' : 'toUid', isEqualTo: uid)
+        .limit(50)
+        .get();
+    final list = [
+      for (final d in snap.docs)
+        {
+          'id': d.id,
+          ...d.data(),
+          'createdAtDate': (d.data()['createdAt'] as Timestamp?)?.toDate(),
+        },
+    ];
+    DateTime date(Map<String, dynamic> m) =>
+        m['createdAtDate'] as DateTime? ?? DateTime.now();
+    return list..sort((a, b) => date(b).compareTo(date(a)));
+  }
+
+  /// Score of a player's attempt at a challenge, or null if not played yet.
+  Future<int?> fetchAttemptScore(String challengeId, String uid) async {
+    final doc = await _db
+        .collection('challenges')
+        .doc(challengeId)
+        .collection('attempts')
+        .doc(uid)
+        .get();
+    return doc.data()?['score'] as int?;
   }
 
   /// Only the first completed attempt of a player counts. Returns false when

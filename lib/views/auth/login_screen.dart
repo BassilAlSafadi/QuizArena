@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:quiz_arena/data/repositories/auth_repository.dart';
+import 'package:quiz_arena/core/theme/app_colors.dart';
+import 'package:quiz_arena/core/theme/app_spacing.dart';
 import 'package:quiz_arena/core/utils/validators.dart';
+import 'package:quiz_arena/views/auth/forgot_password_screen.dart';
 import 'package:quiz_arena/views/auth/login_success_dialog.dart';
 import 'package:quiz_arena/views/auth/signup_screen.dart';
 import 'package:quiz_arena/views/home/main_navigation_screen.dart';
@@ -100,6 +103,15 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  Future<void> continueAsGuest() async {
+    await context.read<AuthRepository>().continueAsGuest();
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
+    );
+  }
+
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(message)),
@@ -108,125 +120,105 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = context.scheme;
 
     return AuthBackground(
       child: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(25, 55, 25, 25),
-          child: AuthCard(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Image.asset(
-                  'assets/quiz_arena_logo.jpg',
-                  height: 105,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Icon(
-                      Icons.quiz,
-                      size: 85,
-                      color: scheme.primary,
-                    );
-                  },
-                ),
-                const SizedBox(height: 15),
-                Text(
-                  'Welcome Back!',
-                  style: TextStyle(
-                    fontSize: 27,
-                    fontWeight: FontWeight.bold,
-                    color: scheme.onSurface,
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xl, AppSpacing.xxl, AppSpacing.xl, AppSpacing.xl),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: AuthCard(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Image.asset(
+                    'assets/quiz_arena_logo.jpg',
+                    height: 105,
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) =>
+                        Icon(Icons.quiz, size: 85, color: scheme.primary),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Login to continue your Quiz Arena journey',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: scheme.onSurfaceVariant,
-                    fontSize: 13,
+                  const SizedBox(height: AppSpacing.m),
+                  Text('Welcome Back!', style: context.text.headlineMedium),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Login to continue your Quiz Arena journey',
+                    textAlign: TextAlign.center,
+                    style: context.text.bodySmall,
                   ),
-                ),
-                const SizedBox(height: 30),
-                TextField(
-                  controller: emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  style: TextStyle(color: scheme.onSurface),
-                  decoration: const InputDecoration(
-                    hintText: 'Email',
-                    prefixIcon: Icon(Icons.email_outlined),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                TextField(
-                  controller: passwordController,
-                  obscureText: hidePassword,
-                  style: TextStyle(color: scheme.onSurface),
-                  decoration: InputDecoration(
-                    hintText: 'Password',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        hidePassword ? Icons.visibility_off : Icons.visibility,
-                      ),
-                      onPressed: () {
-                        setState(() => hidePassword = !hidePassword);
-                      },
+                  const SizedBox(height: AppSpacing.xl),
+                  TextField(
+                    controller: emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      hintText: 'Email',
+                      prefixIcon: Icon(Icons.email_outlined),
                     ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                PasswordRulesHint(password: passwordController.text),
-                const SizedBox(height: 25),
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed: login,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: scheme.primary,
-                      foregroundColor: scheme.onPrimary,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: const Text(
-                      'LOGIN',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                  const SizedBox(height: AppSpacing.m),
+                  TextField(
+                    controller: passwordController,
+                    obscureText: hidePassword,
+                    decoration: InputDecoration(
+                      hintText: 'Password',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          hidePassword ? Icons.visibility_off : Icons.visibility,
+                        ),
+                        onPressed: () {
+                          setState(() => hidePassword = !hidePassword);
+                        },
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                GoogleSignInButton(onPressed: googleSignIn),
-                const SizedBox(height: 18),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      "Don't have an account?",
-                      style: TextStyle(color: scheme.onSurfaceVariant),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ForgotPasswordScreen(
+                              email: emailController.text.trim()),
+                        ),
+                      ),
+                      child: const Text('Forgot password?'),
                     ),
-                    TextButton(
-                      onPressed: () {
-                        Navigator.push(
+                  ),
+                  PasswordRulesHint(password: passwordController.text),
+                  const SizedBox(height: AppSpacing.l),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: login,
+                      child: const Text('LOGIN'),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.s),
+                  GoogleSignInButton(onPressed: googleSignIn),
+                  TextButton.icon(
+                    onPressed: continueAsGuest,
+                    icon: const Icon(Icons.person_outline),
+                    label: const Text('Continue as guest'),
+                  ),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text("Don't have an account?", style: context.text.bodySmall),
+                      TextButton(
+                        onPressed: () => Navigator.push(
                           context,
-                          MaterialPageRoute(
-                            builder: (_) => const SignupScreen(),
-                          ),
-                        );
-                      },
-                      child: const Text(
-                        'Sign Up',
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                          MaterialPageRoute(builder: (_) => const SignupScreen()),
+                        ),
+                        child: const Text('Sign Up'),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),

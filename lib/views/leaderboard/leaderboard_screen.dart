@@ -1,63 +1,79 @@
 import 'package:flutter/material.dart';
-import 'package:quiz_arena/data/local/leaderboard_store.dart';
-import 'package:quiz_arena/data/models/leaderboard_entry.dart';
+import 'package:provider/provider.dart';
+import 'package:quiz_arena/core/theme/app_colors.dart';
+import 'package:quiz_arena/core/theme/app_spacing.dart';
+import 'package:quiz_arena/data/repositories/leaderboard_repository.dart';
+import 'package:quiz_arena/viewmodels/leaderboard_view_model.dart';
 import 'package:quiz_arena/views/leaderboard/leaderboard_ranking_screen.dart';
+import 'package:quiz_arena/views/widgets/responsive.dart';
 import 'package:quiz_arena/views/widgets/theme_toggle_button.dart';
+import 'package:quiz_arena/views/widgets/voice_command_button.dart';
 
-class LeaderboardScreen extends StatelessWidget {
+/// Global and weekly rankings.
+class LeaderboardScreen extends StatefulWidget {
   const LeaderboardScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<List<LeaderboardEntry>>(
-        valueListenable: LeaderboardStore.entries,
-        builder: (context, entries, _) {
-          // Players exist -> animated leaderboard
-          if (entries.isNotEmpty) return const LeaderboardRankingScreen();
+  State<LeaderboardScreen> createState() => _LeaderboardScreenState();
+}
 
-          // Nobody has played yet -> your existing screen
-          final scheme = Theme.of(context).colorScheme;
-          return Scaffold(
-            appBar: AppBar(
-              title: const Text('Leaderboard'),
-              actions: const [ThemeToggleButton()],
+class _LeaderboardScreenState extends State<LeaderboardScreen> {
+  late final LeaderboardViewModel _vm;
+
+  @override
+  void initState() {
+    super.initState();
+    _vm = LeaderboardViewModel(context.read<LeaderboardRepository>())..load();
+  }
+
+  @override
+  void dispose() {
+    _vm.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Leaderboard'),
+          actions: const [VoiceCommandButton(), ThemeToggleButton()],
+          bottom: const TabBar(tabs: [Tab(text: 'Global'), Tab(text: 'This week')]),
+        ),
+        body: ListenableBuilder(
+          listenable: _vm,
+          builder: (context, _) => TabBarView(
+            children: [_ranking(context, _vm.global), _ranking(context, _vm.weekly)],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _ranking(BuildContext context, Ranking? ranking) {
+    if (ranking == null) return const Center(child: CircularProgressIndicator());
+    if (ranking.entries.isEmpty) {
+      return const EmptyState(
+        icon: Icons.emoji_events,
+        title: 'No scores yet',
+        message: 'Top players and their scores will appear here.',
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _vm.load,
+      child: Column(
+        children: [
+          if (!ranking.online)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: Text('Offline: games played on this device',
+                  style: context.text.bodySmall),
             ),
-            body: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0.3, end: 1),
-                    duration: const Duration(milliseconds: 700),
-                    curve: Curves.elasticOut,
-                    builder: (context, value, child) {
-                      return Transform.scale(scale: value, child: child);
-                    },
-                    child: const Icon(
-                      Icons.emoji_events,
-                      size: 85,
-                      color: Colors.amber,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'Leaderboard',
-                    style: TextStyle(
-                      color: scheme.onSurface,
-                      fontSize: 25,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'Top players and their scores will appear here.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: scheme.onSurfaceVariant),
-                  ),
-                ],
-              ),
-            ),
-          );
-        });
+          Expanded(child: LeaderboardRankingView(ranking: ranking.entries)),
+        ],
+      ),
+    );
   }
 }

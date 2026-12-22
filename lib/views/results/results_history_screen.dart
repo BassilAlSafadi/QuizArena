@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:quiz_arena/data/local/results_store.dart';
-import 'package:quiz_arena/views/widgets/theme_toggle_button.dart';
+import 'package:quiz_arena/core/theme/app_colors.dart';
+import 'package:quiz_arena/core/theme/app_spacing.dart';
+import 'package:quiz_arena/data/models/match_record.dart';
+import 'package:quiz_arena/viewmodels/match_history_view_model.dart';
+import 'package:quiz_arena/views/widgets/responsive.dart';
 
-class ResultsHistoryScreen extends StatefulWidget {
-  const ResultsHistoryScreen({super.key});
+/// Summary card and animated list of the played games.
+class ResultsHistoryView extends StatefulWidget {
+  final MatchHistoryViewModel history;
+  final void Function(MatchRecord match) onOpen;
+
+  const ResultsHistoryView({super.key, required this.history, required this.onOpen});
 
   @override
-  State<ResultsHistoryScreen> createState() => _ResultsHistoryScreenState();
+  State<ResultsHistoryView> createState() => _ResultsHistoryViewState();
 }
 
-class _ResultsHistoryScreenState extends State<ResultsHistoryScreen>
+class _ResultsHistoryViewState extends State<ResultsHistoryView>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
 
@@ -33,38 +40,25 @@ class _ResultsHistoryScreenState extends State<ResultsHistoryScreen>
     curve: Interval(begin, end, curve: Curves.easeOutCubic),
   );
 
-  Color _difficultyColor(String d) {
-    switch (d) {
-      case 'Easy':
-        return Colors.green;
-      case 'Hard':
-        return Colors.red;
-      default:
-        return Colors.orange;
-    }
-  }
+  Color _difficultyColor(String d) => switch (d) {
+        'Easy' => context.colors.success,
+        'Hard' => context.colors.danger,
+        _ => context.colors.warning,
+      };
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final results = ResultsStore.results.value;
+    final scheme = context.scheme;
+    final onHero = context.colors.onHero;
+    final results = widget.history.matches;
 
-    final totalScore = results.fold<int>(0, (s, r) => s + r.score);
-    final bestScore =
-    results.map((r) => r.score).reduce((a, b) => a > b ? a : b);
-    final avgAccuracy =
-        results.fold<double>(0, (s, r) => s + r.accuracy) / results.length;
+    final totalScore = widget.history.stats['score']!.toInt();
+    final bestScore = widget.history.bestScore;
+    final avgAccuracy = widget.history.stats['accuracy']!.toDouble();
 
     final headerAnim = _interval(0.0, 0.4);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Results'),
-        actions: const [ThemeToggleButton()],
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
+    return PageBody(
           children: [
             // ===== SUMMARY CARD =====
             AnimatedBuilder(
@@ -77,28 +71,18 @@ class _ResultsHistoryScreenState extends State<ResultsHistoryScreen>
                 ),
               ),
               child: Container(
-                padding: const EdgeInsets.all(22),
+                padding: const EdgeInsets.all(AppSpacing.xl),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF7028E4), Color(0xFF3F1D8B)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusL),
+                  gradient: context.colors.hero,
                 ),
                 child: Column(
                   children: [
-                    const Icon(Icons.emoji_events_rounded,
-                        color: Colors.amber, size: 48),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'TOTAL SCORE',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        letterSpacing: 1.5,
-                        fontSize: 12,
-                      ),
-                    ),
+                    Icon(Icons.emoji_events_rounded,
+                        color: context.colors.gold, size: AppSpacing.xxl * 1.5),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text('TOTAL SCORE',
+                        style: context.text.labelLarge?.copyWith(color: onHero)),
                     AnimatedBuilder(
                       animation: _controller,
                       builder: (context, _) {
@@ -106,11 +90,7 @@ class _ResultsHistoryScreenState extends State<ResultsHistoryScreen>
                             .transform((_controller.value / 0.6).clamp(0, 1));
                         return Text(
                           '${(totalScore * v).round()}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 48,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: context.text.displaySmall?.copyWith(color: onHero),
                         );
                       },
                     ),
@@ -129,15 +109,7 @@ class _ResultsHistoryScreenState extends State<ResultsHistoryScreen>
             ),
 
             const SizedBox(height: 28),
-            Text(
-              'GAME HISTORY',
-              style: TextStyle(
-                color: scheme.primary,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 1.3,
-                fontSize: 13,
-              ),
-            ),
+            Text('GAME HISTORY', style: context.text.labelMedium),
             const SizedBox(height: 14),
 
             // ===== HISTORY LIST (staggered) =====
@@ -157,14 +129,12 @@ class _ResultsHistoryScreenState extends State<ResultsHistoryScreen>
                     child: child,
                   ),
                 ),
-                child: Container(
-                  margin: const EdgeInsets.only(bottom: 14),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: scheme.surface,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: scheme.outlineVariant),
-                  ),
+                child: Card(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusM),
+                    onTap: () => widget.onOpen(r),
+                    child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.m),
                   child: Column(
                     children: [
                       Row(
@@ -174,11 +144,7 @@ class _ResultsHistoryScreenState extends State<ResultsHistoryScreen>
                             backgroundColor: color.withValues(alpha: 0.15),
                             child: Text(
                               '${(r.accuracy * 100).round()}%',
-                              style: TextStyle(
-                                color: color,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                              ),
+                              style: context.text.labelLarge?.copyWith(color: color),
                             ),
                           ),
                           const SizedBox(width: 14),
@@ -190,19 +156,13 @@ class _ResultsHistoryScreenState extends State<ResultsHistoryScreen>
                                   '${r.category} • ${r.mode}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: scheme.onSurface,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                  style: context.text.titleSmall,
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  '${r.difficulty} • ${r.correct}/${r.total} correct • '
-                                      '${r.date.day}/${r.date.month}/${r.date.year}',
-                                  style: TextStyle(
-                                    color: scheme.onSurfaceVariant,
-                                    fontSize: 12,
-                                  ),
+                                  '${r.playerName} • ${r.difficulty} • ${r.correct}/${r.total} correct • '
+                                      '${r.playedAt.day}/${r.playedAt.month}/${r.playedAt.year}',
+                                  style: context.text.bodySmall,
                                 ),
                               ],
                             ),
@@ -216,10 +176,7 @@ class _ResultsHistoryScreenState extends State<ResultsHistoryScreen>
                             ),
                             child: Text(
                               '${r.score} pts',
-                              style: TextStyle(
-                                color: scheme.primary,
-                                fontWeight: FontWeight.bold,
-                              ),
+                              style: context.text.labelLarge?.copyWith(color: scheme.primary),
                             ),
                           ),
                         ],
@@ -236,12 +193,12 @@ class _ResultsHistoryScreenState extends State<ResultsHistoryScreen>
                       ),
                     ],
                   ),
+                    ),
+                  ),
                 ),
               );
             }),
           ],
-        ),
-      ),
     );
   }
 
@@ -251,16 +208,12 @@ class _ResultsHistoryScreenState extends State<ResultsHistoryScreen>
         children: [
           Text(
             value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
+            style: context.text.titleLarge?.copyWith(color: context.colors.onHero),
           ),
           const SizedBox(height: 2),
           Text(
             label,
-            style: const TextStyle(color: Colors.white70, fontSize: 12),
+            style: context.text.bodySmall?.copyWith(color: context.colors.onHero),
           ),
         ],
       ),

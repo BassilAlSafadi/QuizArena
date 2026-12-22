@@ -32,6 +32,24 @@ class QuestionRepository {
   static String _key(String category, String difficulty, int count) =>
       'questions|$category|$difficulty|$count';
 
+  /// The daily challenge: fixed settings, and the same questions for the whole
+  /// day once they have been loaded on this device.
+  Future<QuizSet> getDailyQuestions(DateTime day) async {
+    final key = 'daily|${day.year}-${day.month}-${day.day}';
+    final saved = await _cache.get(key);
+    if (saved != null) {
+      return QuizSet([
+        for (final q in jsonDecode(saved) as List)
+          QuizQuestion.fromJson(q as Map<String, dynamic>),
+      ], QuestionSource.cache);
+    }
+    final set = await getQuestions(
+        category: 'General Knowledge', difficulty: 'Medium', count: 10);
+    await _cache.put(
+        key, jsonEncode(set.questions.map((q) => q.toJson()).toList()));
+    return set;
+  }
+
   Future<QuizSet> getQuestions({
     required String category,
     required String difficulty,

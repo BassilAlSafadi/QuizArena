@@ -132,7 +132,7 @@ File: `lib/core/config/app_config.dart`
 |---|---|---|
 | `ENV` | `dev` | `dev` or `prod` |
 | `GEMINI_API_KEY` | *(empty)* | Gemini key – **never committed** |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | model name |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | model name |
 | `GEMINI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta` | |
 | `TRIVIA_BASE_URL` | `https://opentdb.com` | |
 
@@ -141,7 +141,7 @@ Values that depend on the flavour:
 | | dev | prod |
 |---|---|---|
 | connect timeout | 30 s | 15 s |
-| receive timeout | 90 s (LLM answers are slow) | 60 s |
+| receive timeout | 45 s (LLM answers are slow) | 30 s |
 | max retries | 3 | 2 |
 | logging interceptor | **on** | **off** |
 

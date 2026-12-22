@@ -52,12 +52,12 @@ class AppConfig {
       geminiBaseUrl: _geminiUrl.isNotEmpty
           ? _geminiUrl
           : 'https://generativelanguage.googleapis.com/v1beta',
-      geminiModel: _geminiModel.isNotEmpty ? _geminiModel : 'gemini-2.5-flash',
+      geminiModel: _geminiModel.isNotEmpty ? _geminiModel : 'gemini-3.8-flash',
       geminiApiKey: _geminiKey,
       triviaBaseUrl: _triviaUrl.isNotEmpty ? _triviaUrl : 'https://opentdb.com',
       connectTimeout: Duration(seconds: prod ? 15 : 30),
-      receiveTimeout: Duration(seconds: prod ? 60 : 90),
-      maxRetries: prod ? 2 : 3,
+      receiveTimeout: Duration(seconds: prod ? 30 : 45),
+      maxRetries: 2,
       retryBaseDelay: const Duration(milliseconds: 600),
       triviaMinInterval: const Duration(seconds: 5),
     );

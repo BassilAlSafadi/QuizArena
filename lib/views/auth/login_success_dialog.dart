@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:quiz_arena/core/theme/app_colors.dart';
+import 'package:quiz_arena/core/theme/app_spacing.dart';
 
 class LoginSuccessDialog extends StatefulWidget {
   const LoginSuccessDialog({super.key});
@@ -41,43 +43,31 @@ class _LoginSuccessDialogState extends State<LoginSuccessDialog>
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = context.scheme;
 
     return Dialog(
-      backgroundColor: Colors.transparent,
+      backgroundColor: scheme.surface.withValues(alpha: 0),
       elevation: 0,
       child: ScaleTransition(
         scale: _scale,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xl, vertical: AppSpacing.xxl),
           decoration: BoxDecoration(
             color: scheme.surface,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: const Color(0xFF8B5CF6).withValues(alpha: 0.5),
-            ),
+            borderRadius: BorderRadius.circular(AppSpacing.radiusL),
+            border: Border.all(color: scheme.primary.withValues(alpha: 0.5)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const CircleAvatar(
+              CircleAvatar(
                 radius: 44,
-                backgroundColor: Colors.green,
-                child: Icon(
-                  Icons.check_rounded,
-                  color: Colors.white,
-                  size: 56,
-                ),
+                backgroundColor: context.colors.success,
+                child: Icon(Icons.check_rounded, color: context.colors.onHero, size: 56),
               ),
-              const SizedBox(height: 18),
-              Text(
-                'Login successful!',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: scheme.onSurface,
-                ),
-              ),
+              const SizedBox(height: AppSpacing.m),
+              Text('Login successful!', style: context.text.titleLarge),
             ],
           ),
         ),

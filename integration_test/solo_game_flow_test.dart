@@ -12,8 +12,7 @@ import 'package:quiz_arena/data/local/database/cached_questions_dao.dart';
 import 'package:quiz_arena/data/local/database/categories_dao.dart';
 import 'package:quiz_arena/data/local/database/matches_dao.dart';
 import 'package:quiz_arena/data/local/database/pending_scores_dao.dart';
-import 'package:quiz_arena/data/local/leaderboard_store.dart';
-import 'package:quiz_arena/data/local/results_store.dart';
+import 'package:quiz_arena/data/local/app_storage.dart';
 import 'package:quiz_arena/data/models/quiz_question.dart';
 import 'package:quiz_arena/data/models/quiz_set.dart';
 import 'package:quiz_arena/data/models/trivia_category.dart';
@@ -109,7 +108,8 @@ class IntegrationVoiceService implements VoiceService {
     required List<String> options,
     required bool Function(int index) isHidden,
     required void Function(int index) onAnswer,
-  }) async {}
+    VoidCallback? onSpoken,
+  }) async => onSpoken?.call();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -224,17 +224,17 @@ void main() {
           difficultyLevel: i,
         ),
     ];
-    ResultsStore.results.value = [];
-    LeaderboardStore.entries.value = [];
-    LeaderboardStore.currentPlayer = 'Integration Player';
+    AppStorage.playerName = 'Integration Player';
   });
 
   tearDown(() async {
     await database.close();
-    ResultsStore.results.value = [];
-    LeaderboardStore.entries.value = [];
-    LeaderboardStore.currentPlayer = LeaderboardStore.defaultPlayer;
+    AppStorage.playerName = AppStorage.guestName;
   });
+
+  // Five correct answers: 5 x 10, plus 0+2+4+6+8 for the streak, plus up to
+  // 5 x 5 for speed (how fast depends on the device).
+  final fullMarks = inInclusiveRange(70, 95);
 
   testWidgets('solo game saves result history and queues leaderboard score', (
     tester,
@@ -250,8 +250,6 @@ void main() {
     await answerAllQuestionsCorrectly(tester, questions);
 
     expect(find.text('Quiz Completed!'), findsOneWidget);
-    expect(ResultsStore.results.value, hasLength(1));
-    expect(ResultsStore.results.value.single.score, 50);
     expect(notifications.finishedGames, 1);
     expect(sync.syncRequests, 1);
 
@@ -273,13 +271,14 @@ void main() {
 
     expect(history, hasLength(1));
     expect(history!.single.playerName, 'Integration Player');
-    expect(history.single.score, 50);
+    expect(history.single.score, fullMarks);
+    expect(find.text('${history.single.score}'), findsOneWidget);
     expect(history.single.correct, 5);
     expect(history.single.total, 5);
     expect(answers, hasLength(5));
     expect(answers!.every((answer) => answer.isCorrect), isTrue);
     expect(queued, hasLength(1));
-    expect(queued!.single.score, 50);
+    expect(queued!.single.score, history.single.score);
     expect(queued.single.playerId, 'integration-player');
   });
 
@@ -329,7 +328,7 @@ void main() {
 
     expect(history, hasLength(1));
     expect(history!.single.total, 5);
-    expect(history.single.score, 50);
+    expect(history.single.score, fullMarks);
     expect(remainingQuestionCount, 5);
     expect(queuedCount, 1);
     expect(sync.syncRequests, 1);

@@ -14,6 +14,39 @@ flutter test
 flutter test integration_test -d emulator-5554
 ```
 
+A recent stable Flutter SDK is required (developed with 3.50).
+
+## Features
+
+- Solo, Pass & Play, Challenge a Friend, Daily Challenge and Custom Pack modes.
+- Time and streak bonuses, 50/50 and Skip lifelines, and an answer review after every game.
+- Global and weekly leaderboards, day streak, accuracy charts and match history (SQLite).
+- Question packs that can be created, edited, shared and imported.
+- Email, Google and guest sign-in, password recovery, unique nicknames.
+- Questions read aloud, spoken answers and spoken navigation commands.
+- Daily, streak and challenge notifications that open the matching screen.
+- Light, dark and system themes; one-column phone and two-column tablet/landscape layouts.
+
+Challenge notifications are checked by the app (on start, on return to the foreground and
+every minute while open) because the free Firebase plan cannot send server push messages.
+
+## Automated test script (adb)
+
+`scripts/run-tests.ps1` runs on Windows PowerShell with one Android device or emulator
+connected:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/run-tests.ps1
+```
+
+It resolves dependencies, runs the unit and widget tests, builds the debug APK (with
+`env/dev.json` when present), installs and launches it over adb, checks that it stays
+running, collects its log and runs the integration tests. It ends with `PASS` or `FAIL`
+and writes the whole run to `test-results/auto-test-<time>.log`.
+
+Options: `-DeviceId <serial>` picks a device, `-Flutter <path to flutter.bat>` picks an SDK
+when the one on `PATH` is too old.
+
 Firebase: run `flutterfire configure` once (see `docs/REQUIREMENT_2_IMPLEMENTATION.md` §16).
 Full explanation of the architecture and Requirement #2: [docs/REQUIREMENT_2_IMPLEMENTATION.md](docs/REQUIREMENT_2_IMPLEMENTATION.md).
 
@@ -25,38 +58,36 @@ views  ->  viewmodels  ->  repositories  ->  data sources (API / Firebase / SQLi
 
 ```
 lib/
-  main.dart                  entry point (init storage, runApp)
+  main.dart                  entry point (splash screen while services start)
   app.dart                   MaterialApp, theme wiring, start screen
   core/
-    theme/                   AppTheme (light/dark M3) + themeNotifier
-    utils/                   validators and helpers
+    theme/                   AppTheme, AppColors, spacing, saved theme choice
+    game/                    scoring, lifelines, day streak, challenge comparison
+    services/                notifications, voice, challenge watcher
+    utils/                   validators, voice command parser
     config/                  dev/prod env config (--dart-define)
     di/                      wiring of all layers (Provider)
     network/                 Dio client + logging/token/rate-limit/retry/error interceptors
     errors/                  app exception types
   data/
-    models/                  plain data classes (QuizQuestion, GameResult, LeaderboardEntry)
-    local/                   current local storage (SharedPreferences) + stores
+    models/                  plain data classes (QuizQuestion, MatchRecord, Challenge, ...)
+    local/                   app preferences and session
       database/              SQLCipher SQLite schema, DAOs and offline queues
     remote/                  Gemini, Open Trivia DB, Firestore data sources
     repositories/            single source of truth used by view-models
-  viewmodels/                Provider ChangeNotifiers for quiz loading and match history
+    sync/                    uploads queued results when the device is online
+  viewmodels/                ChangeNotifiers holding screen state and game logic
   views/
-    auth/                    login, signup, login success dialog
-    home/                    bottom navigation shell, home screen
-    game/                    game tab, setup, mode intro, question screen
-    leaderboard/             leaderboard + ranking podium
-    results/                 results + history
-    widgets/                 shared widgets (theme toggle, auth card/background, ...)
+    splash/  auth/  home/  game/  challenges/  packs/
+    leaderboard/  results/  profile/
+    widgets/                 shared widgets
 test/
-  unit/                      model, repository, viewmodel, network and database tests
-  widget/                    login, game setup and shared widget tests
+  unit/                      game logic, repositories, view-models, network, database
+  widget/                    login, setup, layouts, splash and shared widgets
 integration_test/            solo game persistence and offline cached-question flows
-scripts/                     [TODO] adb auto-test script (PowerShell/bash) + README
+scripts/                     adb auto-test script
 assets/                      images
 ```
-
-The automated ADB test script under `scripts/` remains to be implemented.
 
 ## Team conventions
 

@@ -1,52 +1,38 @@
 import 'package:flutter/material.dart';
-import 'package:quiz_arena/views/game/game_setup_screen.dart';
+import 'package:quiz_arena/core/game/quiz_setup.dart';
+import 'package:quiz_arena/core/theme/app_colors.dart';
+import 'package:quiz_arena/core/theme/app_spacing.dart';
+import 'package:quiz_arena/views/navigation.dart';
+import 'package:quiz_arena/views/widgets/responsive.dart';
 import 'package:quiz_arena/views/widgets/theme_toggle_button.dart';
+import 'package:quiz_arena/views/widgets/voice_command_button.dart';
 
 class GameTabScreen extends StatelessWidget {
   const GameTabScreen({super.key});
 
-  void openSetup(BuildContext context, String mode) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => GameSetupScreen(modeName: mode),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = context.scheme;
 
-    final modes = [
-      ('Solo', Icons.person, 'Play by yourself'),
-      ('Pass & Play', Icons.people, 'Play with friends'),
-      ('Multiplayer', Icons.groups, 'Challenge other players'),
-      ('Daily Challenge', Icons.bolt, 'Play today’s challenge'),
+    const modes = [
+      (QuizSetup.solo, Icons.person, 'Play by yourself'),
+      (QuizSetup.passAndPlay, Icons.people, '2-4 players take turns'),
+      (QuizSetup.challenge, Icons.groups, 'Send the same questions to a friend'),
+      (QuizSetup.daily, Icons.bolt, 'Play today’s challenge'),
+      (QuizSetup.customPack, Icons.library_books, 'Create, share and play packs'),
     ];
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Game'),
-        actions: const [ThemeToggleButton()],
+        actions: const [VoiceCommandButton(), ThemeToggleButton()],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
+      body: PageBody(
         children: [
-          Text(
-            'Choose Your Game',
-            style: TextStyle(
-              color: scheme.onSurface,
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Select a mode to start playing.',
-            style: TextStyle(color: scheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 25),
+          Text('Choose Your Game', style: context.text.headlineSmall),
+          const SizedBox(height: AppSpacing.xs),
+          Text('Select a mode to start playing.', style: context.text.bodySmall),
+          const SizedBox(height: AppSpacing.xl),
           // Each card fades/slides in one after another.
           ...List.generate(modes.length, (i) {
             final mode = modes[i];
@@ -65,21 +51,16 @@ class GameTabScreen extends StatelessWidget {
                 );
               },
               child: Card(
-                color: scheme.surface,
-                margin: const EdgeInsets.only(bottom: 14),
                 child: ListTile(
-                  contentPadding: const EdgeInsets.all(15),
+                  contentPadding: const EdgeInsets.all(AppSpacing.m),
                   leading: CircleAvatar(
                     backgroundColor: scheme.primary.withValues(alpha: 0.15),
                     child: Icon(mode.$2, color: scheme.primary),
                   ),
-                  title: Text(
-                    mode.$1,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
+                  title: Text(mode.$1, style: context.text.titleMedium),
                   subtitle: Text(mode.$3),
                   trailing: const Icon(Icons.arrow_forward_ios),
-                  onTap: () => openSetup(context, mode.$1),
+                  onTap: () => openMode(context, mode.$1),
                 ),
               ),
             );

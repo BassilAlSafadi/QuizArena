@@ -1,6 +1,16 @@
+<#
+.SYNOPSIS
+  Runs all checks on an Android device over adb and writes a PASS/FAIL log.
+.PARAMETER DeviceId
+  adb serial of the device (default: the first one that is online).
+.PARAMETER Flutter
+  Path to flutter.bat (default: the one on PATH). This project needs a recent
+  stable SDK.
+#>
 [CmdletBinding()]
 param(
-    [string]$DeviceId
+    [string]$DeviceId,
+    [string]$Flutter
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,6 +22,23 @@ $transcriptStarted = $false
 $locationPushed = $false
 $result = 0
 
+# Runs a native program and sends its output to the console and the transcript.
+# Windows PowerShell 5.1 turns anything a program writes to stderr into a
+# terminating error when the preference is 'Stop', so it is relaxed here and
+# only the exit code decides.
+function Invoke-Native {
+    param(
+        [Parameter(Mandatory = $true)][string]$Executable,
+        [Parameter(Mandatory = $true)][string[]]$Arguments
+    )
+
+    $ErrorActionPreference = 'Continue'
+    # Empty stderr lines would otherwise be printed as the exception type name.
+    & $Executable @Arguments 2>&1 |
+        ForEach-Object { "$_" -replace '^System\.Management\.Automation\.RemoteException$', '' } |
+        Out-Host
+}
+
 function Invoke-CheckedCommand {
     param(
         [Parameter(Mandatory = $true)][string]$Label,
@@ -19,11 +46,10 @@ function Invoke-CheckedCommand {
         [Parameter(Mandatory = $true)][string[]]$Arguments
     )
 
-    Write-Output "`n--- $Label ---"
-    & $Executable @Arguments 2>&1
-    $commandResult = $LASTEXITCODE
-    if ($commandResult -ne 0) {
-        throw "$Label failed with exit code $commandResult."
+    Write-Host "`n--- $Label ---"
+    Invoke-Native $Executable $Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "$Label failed with exit code $LASTEXITCODE."
     }
 }
 
@@ -34,9 +60,21 @@ try {
     Push-Location $repoRoot
     $locationPushed = $true
 
-    $flutter = Get-Command flutter -ErrorAction SilentlyContinue
-    if ($null -eq $flutter) {
-        throw 'Flutter was not found on PATH.'
+    if ([string]::IsNullOrWhiteSpace($Flutter)) {
+        $command = Get-Command flutter -ErrorAction SilentlyContinue
+        if ($null -eq $command) {
+            throw 'Flutter was not found on PATH. Pass it with -Flutter.'
+        }
+        $Flutter = $command.Source
+    }
+    elseif (-not (Test-Path $Flutter)) {
+        throw "Flutter was not found at $Flutter."
+    }
+
+    # API keys for the build, if the developer has them (never written to the log).
+    $defines = @()
+    if (Test-Path (Join-Path $repoRoot 'env\dev.json')) {
+        $defines = @('--dart-define-from-file=env/dev.json')
     }
 
     $adb = Get-Command adb -ErrorAction SilentlyContinue
@@ -81,12 +119,12 @@ try {
         throw "Device '$DeviceId' is not online according to adb."
     }
 
-    Write-Output "Using Android device: $DeviceId"
-    Write-Output "Test log: $logPath"
+    Write-Host "Using Android device: $DeviceId"
+    Write-Host "Test log: $logPath"
 
-    Invoke-CheckedCommand 'Resolve Flutter dependencies' $flutter.Source @('pub', 'get')
-    Invoke-CheckedCommand 'Run unit and widget tests' $flutter.Source @('test', '--reporter', 'expanded')
-    Invoke-CheckedCommand 'Build debug APK' $flutter.Source @('build', 'apk', '--debug')
+    Invoke-CheckedCommand 'Resolve Flutter dependencies' $Flutter @('pub', 'get')
+    Invoke-CheckedCommand 'Run unit and widget tests' $Flutter @('test', '--reporter', 'expanded')
+    Invoke-CheckedCommand 'Build debug APK' $Flutter (@('build', 'apk', '--debug') + $defines)
 
     $apkPath = Join-Path $repoRoot 'build\app\outputs\flutter-apk\app-debug.apk'
     if (-not (Test-Path $apkPath)) {
@@ -101,24 +139,25 @@ try {
     )
 
     Start-Sleep -Seconds 3
-    Write-Output "`n--- App logcat ---"
-    & $adbPath -s $DeviceId logcat -d -s flutter 2>&1
-    if ($LASTEXITCODE -ne 0) {
-        throw 'Could not collect app logcat output.'
+    Invoke-CheckedCommand 'App logcat' $adbPath @('-s', $DeviceId, 'logcat', '-d', '-s', 'flutter')
+    $appProcess = "$(& $adbPath -s $DeviceId shell pidof $packageName)".Trim()
+    if ([string]::IsNullOrWhiteSpace($appProcess)) {
+        throw 'The app is not running a few seconds after launch.'
     }
+    Write-Host "App is running (pid $appProcess)."
 
     Invoke-CheckedCommand 'Stop app before integration tests' $adbPath @(
         '-s', $DeviceId, 'shell', 'am', 'force-stop', $packageName
     )
-    Invoke-CheckedCommand 'Run integration tests' $flutter.Source @(
+    Invoke-CheckedCommand 'Run integration tests' $Flutter @(
         'test', 'integration_test', '-d', $DeviceId, '--reporter', 'expanded'
     )
 
-    Write-Output "`nPASS: all unit, widget, install, launch, and integration checks completed."
+    Write-Host "`nPASS: all unit, widget, install, launch, and integration checks completed."
 }
 catch {
     $result = 1
-    Write-Output "FAIL: $($_.Exception.Message)"
+    Write-Host "FAIL: $($_.Exception.Message)"
 }
 finally {
     if ($transcriptStarted) {
