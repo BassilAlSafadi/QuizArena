@@ -57,4 +57,7 @@ EXPLANATIONS = {
                'introduction dialog.',
     '90ca9b9': 'Adds the Requirement 5 test report.',
     'a920c42': 'Merges pull request #2 (the test report) into main.',
+    'ad76b61': 'Completes the missing screens and features for all requirements, with their '
+               'tests, the final report and the demo video.',
+    '6ef56e8': 'Merges the two test-report commits from GitHub into the completed project.',
 }

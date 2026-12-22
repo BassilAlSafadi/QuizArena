@@ -35,7 +35,7 @@ MS1 = ROOT / 'docs' / 'milestone1' / 'screenshots'
 TEAM = json.loads((ROOT / 'docs' / 'milestone1' / 'team.json').read_text(encoding='utf-8'))
 TESTS = json.loads((HERE / 'test_results.json').read_text(encoding='utf-8'))
 OUT = HERE / 'QuizArena_Final_Report.pdf'
-DEMO_VIDEO = ''  # paste the shared video link here and rebuild
+DEMO_VIDEO = 'https://drive.google.com/file/d/1VeSwMdFyBH76T3PW88zipssPY3yVHvYP/view?usp=sharing'
 
 FONTS = Path('C:/Windows/Fonts')
 for name, file in [('Body', 'calibri.ttf'), ('Body-Bold', 'calibrib.ttf'),
@@ -893,12 +893,13 @@ for i, (d, n) in enumerate(sorted(per_day.items())):
     chart.add(String(i * step + step / 2, 8, d[5:], fontName='Body', fontSize=8.5,
                      textAnchor='middle'))
 story += [chart, P('Commits per day (month-day, 2026)', caption), Spacer(1, 8)]
-story += [P('The changes made after the last commit listed below, including the completion '
-            'of the missing screens and features described in this report, are in the working '
-            'copy and are not yet committed.')]
-story += [placeholder('Commit and push the current work, add the screenshot of the GitHub '
-                      'activity page, give the instructor access to the private repository, '
-                      'and create the tags MS1, MS2 and Final (there are no tags yet).')]
+story += [P('Commit ad76b61 holds the completion of the missing screens and features '
+            'described in this report. It covers all requirements and was made from one '
+            'account, so it does not record who wrote each part. The table ends at the merge '
+            '6ef56e8; later commits only update this report.')]
+story += [placeholder('Add the screenshot of the GitHub activity page, give the instructor '
+                      'access to the private repository, and create the tags MS1, MS2 and '
+                      'Final (there are no tags yet).')]
 story += sub('11.1 What each commit did')
 story += table([['Date and hash', 'Author', 'Commit message', 'What the commit did']]
                + [[f'{d}<br/>{h}', a, safe(s), safe(EXPLANATIONS[h])] for h, d, a, s in COMMITS],
@@ -927,7 +928,8 @@ CONTRIBUTIONS = [
      'interceptors, the question sources, configuration and dependency wiring (eb394ae). '
      'Connected the Firebase project and security rules, added Google sign-in, fixed build '
      'errors, resolved merges, added the Milestone 1 report and merged the two pull '
-     'requests.'),
+     'requests. The final commit ad76b61 and merge 6ef56e8 were also made from this '
+     'account; ad76b61 covers all requirements.'),
     ('Omar Saher', 'Requirement 3: Database integration',
      'Encrypted database, DAOs, synchronisation',
      'Added the SQLCipher database with its version 2 schema and key provider, the data '
